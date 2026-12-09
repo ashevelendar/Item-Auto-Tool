@@ -15,8 +15,8 @@ Option Explicit
 '   2. Run CreateFinishedGoodAXReviewForm ONCE to create the form and controls.
 '   3. The main form's ButtonFinG_Click event opens it.
 '
-' Column order is deliberately centralised in FG_FIELD_MAP below. It currently
-' follows the sequence of the existing SourceDocumentData/NewAXItems mapping.
+' Column order is deliberately centralised in FGReviewFieldNames below.
+' This initial field order follows the Finished Goods source-to-preview mapping.
 ' Adjust this array only if you need to change the review display order.
 ' ============================================================================
 
@@ -54,6 +54,8 @@ Public Sub CreateFinishedGoodAXReviewForm()
     ' review is intended to show one Finished Good record at a time.
     Set frm = CreateForm
     frm.Caption = "Finished Good AX Item Review"
+    CreateFinishedGoodAXReviewQuery
+    If Not QueryExistsFG(FG_QUERY_NAME) Then Err.Raise vbObjectError + 2101, "CreateFinishedGoodAXReviewForm", "The review query was not created."
     frm.RecordSource = FG_QUERY_NAME
     frm.DefaultView = 0                 ' Single Form
     frm.DividingLines = False
@@ -214,7 +216,7 @@ Public Sub CreateFinishedGoodAXReviewQuery()
 
     sql = "SELECT " & _
           "S.[RecID], " & _
-          "Format(Nz(N.[NewAXItemCode],''),'000000') AS [AXItemCode], " & _
+          "IIf(N.[NewAXItemCode] Is Null, Null, Format(N.[NewAXItemCode],'000000')) AS [AXItemCode], " & _
           "S.[Company], S.[ItemDesc], S.[S21ItemDesc], S.[SBCustName], " & _
           "S.[VATGroup], S.[SupplierItemDesc], S.[SuppItemCode], " & _
           "S.[Site], S.[Warehouse], S.[AX_Location], S.[StockedUOM], " & _
@@ -224,8 +226,8 @@ Public Sub CreateFinishedGoodAXReviewQuery()
           "S.[AXPurchPricePerUnit], S.[ItemPackSize], S.[NetWeight], " & _
           "S.[SellingPrice], S.[CustGroup], S.[EDIItem], S.[GTIN], " & _
           "S.[M_SPromoItem], S.[FromDate], S.[ToDate], S.[ReceivingDepot] " & _
-          "FROM [SourceDocumentData] AS S " & _
-          "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID] " & _
+          "FROM ([SourceDocumentData] AS S " & _
+          "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID]) " & _
           "WHERE S.[ItemType]='FIN' " & _
           "ORDER BY S.[Company], S.[ItemDesc];"
 
@@ -312,6 +314,15 @@ Private Function FGReviewCaptions() As Variant
         "From Date", _
         "To Date", _
         "Receiving Depot")
+End Function
+
+Private Function QueryExistsFG(ByVal queryName As String) As Boolean
+    Dim qdf As DAO.QueryDef
+    On Error Resume Next
+    Set qdf = CurrentDb.QueryDefs(queryName)
+    QueryExistsFG = (Err.Number = 0 And Not qdf Is Nothing)
+    Err.Clear
+    Set qdf = Nothing
 End Function
 
 Private Function FormExistsFG(ByVal formName As String) As Boolean
