@@ -1748,6 +1748,11 @@ End Sub
 
 Private Sub Form_Load()
     UpdateSupplierAXReviewButtonVisibility
+    UpdateFinishedGoodButtonVisibility
+End Sub
+
+Private Sub ButtonFinG_Click()
+    OpenFinishedGoodAXReview
 End Sub
 
 
