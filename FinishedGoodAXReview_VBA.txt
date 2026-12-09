@@ -40,6 +40,7 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Dim frm As Form
     Dim ctl As Control
     Dim formName As String
+    Dim temporaryFormName As String
     Dim leftPos As Long
     Dim topPos As Long
     Dim labelWidth As Long
@@ -113,12 +114,15 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Next i
 
     ' Use Access' standard close control. No form class/module is required.
+    ' Capture the temporary name while the form object is still loaded.
+    temporaryFormName = frm.Name
+
     buildStage = "Saving generated form"
-    DoCmd.Save acForm, frm.Name
+    DoCmd.Save acForm, temporaryFormName
     buildStage = "Closing generated form"
-    DoCmd.Close acForm, frm.Name, acSaveYes
+    DoCmd.Close acForm, temporaryFormName, acSaveYes
     buildStage = "Renaming generated form"
-    DoCmd.Rename formName, acForm, frm.Name
+    DoCmd.Rename formName, acForm, temporaryFormName
 
     MsgBox "Finished Good AX review form created successfully.", _
            vbInformation, "Finished Good Review"
