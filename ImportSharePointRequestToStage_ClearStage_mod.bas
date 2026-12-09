@@ -53,6 +53,7 @@ Public Sub ImportSharePointRequestToStage_ClearStage()
     requestInput = Replace(requestInput, ";", ",")
     tokens = Split(requestInput, ",")
     Set db = CurrentDb
+    EnsureFGReviewFieldsOnTable db, "SharePointImportStage"
     Set validRequests = New Collection
     Set seenIDs = CreateObject("Scripting.Dictionary")
     seenIDs.CompareMode = 1 ' TextCompare
