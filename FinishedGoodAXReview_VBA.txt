@@ -26,6 +26,8 @@ Private Const FG_QUERY_NAME As String = "qryFinishedGoodAXReview"
 ' Creates or replaces the review form and its controls.
 Public Sub CreateFinishedGoodAXReviewForm()
     On Error GoTo BuildError
+    Dim buildStage As String
+    buildStage = "Starting form builder"
 
     ' Always refresh the saved query first, so a rerun picks up the latest import.
     CreateFinishedGoodAXReviewQuery
@@ -59,10 +61,11 @@ Public Sub CreateFinishedGoodAXReviewForm()
 
     ' Create a new, unbound form. A continuous form is not used because this
     ' review is intended to show one Finished Good record at a time.
+    buildStage = "Creating the temporary form"
     Set frm = CreateForm
+    buildStage = "Setting form properties"
     frm.Caption = "Finished Good AX Item Review"
-    CreateFinishedGoodAXReviewQuery
-    If Not QueryExistsFG(FG_QUERY_NAME) Then Err.Raise vbObjectError + 2101, "CreateFinishedGoodAXReviewForm", "The review query was not created."
+    buildStage = "Setting the form record source"
     frm.RecordSource = FG_QUERY_NAME
     frm.DefaultView = 0                 ' Single Form
     frm.DividingLines = False
@@ -86,16 +89,19 @@ Public Sub CreateFinishedGoodAXReviewForm()
     captions = FGReviewCaptions()
 
     For i = LBound(fieldNames) To UBound(fieldNames)
+        buildStage = "Creating label for field " & CStr(fieldNames(i))
         Set ctl = CreateControl(frm.Name, acLabel, acDetail, , _
                                 CStr(captions(i)), leftPos, topPos, labelWidth, rowHeight)
         ctl.Name = "lblFG_" & CStr(i + 1)
         ctl.FontBold = True
         ctl.FontSize = 9
 
+        buildStage = "Creating textbox for field " & CStr(fieldNames(i))
         Set ctl = CreateControl(frm.Name, acTextBox, acDetail, , _
                                 CStr(fieldNames(i)), leftPos + labelWidth + 120, _
                                 topPos, valueWidth, rowHeight)
         ctl.Name = "txtFG_" & CStr(fieldNames(i))
+        buildStage = "Binding textbox to field " & CStr(fieldNames(i))
         ctl.ControlSource = "[" & CStr(fieldNames(i)) & "]"
         ctl.Locked = True
         ctl.Enabled = True
@@ -107,8 +113,11 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Next i
 
     ' Use Access' standard close control. No form class/module is required.
+    buildStage = "Saving generated form"
     DoCmd.Save acForm, frm.Name
+    buildStage = "Closing generated form"
     DoCmd.Close acForm, frm.Name, acSaveYes
+    buildStage = "Renaming generated form"
     DoCmd.Rename formName, acForm, frm.Name
 
     MsgBox "Finished Good AX review form created successfully.", _
@@ -116,9 +125,6 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Exit Sub
 
 BuildError:
-    ' Preserve and report the original error. Do not attempt to close the
-    ' temporary form here, because a failed CreateForm/Save operation can
-    ' leave Access with a temporary form name that DoCmd.Close cannot resolve.
     Dim buildErrorNumber As Long
     Dim buildErrorDescription As String
 
@@ -126,6 +132,7 @@ BuildError:
     buildErrorDescription = Err.Description
 
     MsgBox "The Finished Good form could not be created." & vbCrLf & _
+           "Stage: " & buildStage & vbCrLf & _
            "Error " & buildErrorNumber & ": " & buildErrorDescription, _
            vbExclamation, "Form Builder"
 End Sub
