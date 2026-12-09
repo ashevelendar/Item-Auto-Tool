@@ -56,6 +56,7 @@ Else
 
     RunSharePointFinishedGoodsImport
     UpdateSupplierAXReviewButtonVisibility
+    UpdateFinishedGoodButtonVisibility
 
 End If
 
