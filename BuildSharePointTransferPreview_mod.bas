@@ -38,6 +38,7 @@ Public Sub BuildSharePointTransferPreview()
     End If
 
     EnsurePreviewTable db
+    EnsurePreviewReviewFields db
 
     ' Only the preview table is cleared. The live legacy table is never touched.
     db.Execute "DELETE FROM [SharePointTransferPreview]", dbFailOnError
@@ -109,6 +110,10 @@ Public Sub BuildSharePointTransferPreview()
         SetPreviewText rsPreview, "CustGroup", TranslateSharePointValue(sourceType, "CustGroup", NzText(rsStage.Fields("CustGroup").value), companyCode)
         SetPreviewText rsPreview, "EDIItem", NzText(rsStage.Fields("EDIItem").value)
         SetPreviewText rsPreview, "GTIN", CleanGTIN(NzText(rsStage.Fields("GTIN").value))
+        SetPreviewText rsPreview, "CustomerItemCode", NzText(rsStage.Fields("CustomerItemCode").value)
+        SetPreviewText rsPreview, "DateRangeFrom", NzText(rsStage.Fields("DateRangeFrom").value)
+        SetPreviewText rsPreview, "WmiCubeVolume", NzText(rsStage.Fields("WmiCubeVolume").value)
+        SetPreviewText rsPreview, "WmiCases", NzText(rsStage.Fields("WmiCases").value)
         SetPreviewText rsPreview, "M_SPromoItem", NzText(rsStage.Fields("M_SPromoItem").value)
         SetPreviewText rsPreview, "FromDate", NzText(rsStage.Fields("FromDate").value)
         SetPreviewText rsPreview, "ToDate", NzText(rsStage.Fields("ToDate").value)
@@ -229,6 +234,10 @@ Private Sub EnsurePreviewTable(ByVal db As DAO.Database)
     AddTextField tdf, "ToDate", 255
     AddTextField tdf, "ReceivingDepot", 255
     AddTextField tdf, "MappingNote", 255
+    AddTextField tdf, "CustomerItemCode", 255
+    AddTextField tdf, "DateRangeFrom", 100
+    AddTextField tdf, "WmiCubeVolume", 100
+    AddTextField tdf, "WmiCases", 100
     db.TableDefs.Append tdf
     db.TableDefs.Refresh
 End Sub
@@ -319,3 +328,30 @@ Private Function NzLong(ByVal value As Variant) As Long
 End Function
 
 
+
+
+Private Sub EnsurePreviewReviewFields(ByVal db As DAO.Database)
+    EnsurePreviewTextField db, "CustomerItemCode", 255
+    EnsurePreviewTextField db, "DateRangeFrom", 100
+    EnsurePreviewTextField db, "WmiCubeVolume", 100
+    EnsurePreviewTextField db, "WmiCases", 100
+End Sub
+
+Private Sub EnsurePreviewTextField(ByVal db As DAO.Database, ByVal fieldName As String, ByVal fieldSize As Integer)
+    Dim tdf As DAO.TableDef
+    Dim fld As DAO.Field
+    Dim found As Boolean
+
+    Set tdf = db.TableDefs("SharePointTransferPreview")
+    For Each fld In tdf.Fields
+        If StrComp(fld.Name, fieldName, vbTextCompare) = 0 Then
+            found = True
+            Exit For
+        End If
+    Next fld
+
+    If Not found Then
+        tdf.Fields.Append tdf.CreateField(fieldName, dbText, fieldSize)
+        tdf.Fields.Refresh
+    End If
+End Sub
