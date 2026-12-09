@@ -184,22 +184,22 @@ Public Sub CreateFinishedGoodAXReviewQuery()
     db.QueryDefs.Delete FG_QUERY_NAME
     On Error GoTo QueryError
 
-    sql = "SELECT " & _
-          "S.[RecID], " & _
-          "IIf(N.[NewAXItemCode] Is Null, Null, Format(N.[NewAXItemCode],'000000')) AS [AXItemCode], " & _
-          "S.[Company], S.[ItemDesc], S.[S21ItemDesc], S.[SBCustName], " & _
-          "S.[VATGroup], S.[SupplierItemDesc], S.[SuppItemCode], " & _
-          "S.[Site], S.[Warehouse], S.[AX_Location], S.[StockedUOM], " & _
-          "S.[ExistingAXItemCode], S.[Sys21ItemCode], S.[Sys21SuppCode], " & _
-          "S.[AXItemCat], S.[AXProcurCat], S.[AXItemGroup], " & _
-          "S.[AXSuppACNum], S.[AX SuppName], S.[AXPurchUnit], " & _
-          "S.[AXPurchPricePerUnit], S.[ItemPackSize], S.[NetWeight], " & _
-          "S.[SellingPrice], S.[CustGroup], S.[EDIItem], S.[GTIN], " & _
-          "S.[M_SPromoItem], S.[FromDate], S.[ToDate], S.[ReceivingDepot] " & _
-          "FROM ([SourceDocumentData] AS S " & _
-          "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID]) " & _
-          "WHERE S.[ItemType]='FIN' " & _
-          "ORDER BY S.[Company], S.[ItemDesc];"
+    sql = "SELECT "
+    sql = sql & "S.[RecID], "
+    sql = sql & "IIf(N.[NewAXItemCode] Is Null, Null, Format(N.[NewAXItemCode],'000000')) AS [AXItemCode], "
+    sql = sql & "S.[Company], S.[ItemDesc], S.[S21ItemDesc], S.[SBCustName], "
+    sql = sql & "S.[VATGroup], S.[SupplierItemDesc], S.[SuppItemCode], "
+    sql = sql & "S.[Site], S.[Warehouse], S.[AX_Location], S.[StockedUOM], "
+    sql = sql & "S.[ExistingAXItemCode], S.[Sys21ItemCode], S.[Sys21SuppCode], "
+    sql = sql & "S.[AXItemCat], S.[AXProcurCat], S.[AXItemGroup], "
+    sql = sql & "S.[AXSuppACNum], S.[AX SuppName], S.[AXPurchUnit], "
+    sql = sql & "S.[AXPurchPricePerUnit], S.[ItemPackSize], S.[NetWeight], "
+    sql = sql & "S.[SellingPrice], S.[CustGroup], S.[EDIItem], S.[GTIN], "
+    sql = sql & "S.[M_SPromoItem], S.[FromDate], S.[ToDate], S.[ReceivingDepot] "
+    sql = sql & "FROM ([SourceDocumentData] AS S "
+    sql = sql & "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID]) "
+    sql = sql & "WHERE S.[ItemType]='FIN' "
+    sql = sql & "ORDER BY S.[Company], S.[ItemDesc];"
 
     Set qdf = db.CreateQueryDef(FG_QUERY_NAME, sql)
     Set qdf = Nothing
@@ -214,76 +214,25 @@ End Sub
 
 ' The field sequence displayed on the form.
 Private Function FGReviewFieldNames() As Variant
-    FGReviewFieldNames = Array( _
-        "AXItemCode", _
-        "Company", _
-        "ItemDesc", _
-        "S21ItemDesc", _
-        "SBCustName", _
-        "VATGroup", _
-        "SupplierItemDesc", _
-        "SuppItemCode", _
-        "Site", _
-        "Warehouse", _
-        "AX_Location", _
-        "StockedUOM", _
-        "ExistingAXItemCode", _
-        "Sys21ItemCode", _
-        "Sys21SuppCode", _
-        "AXItemCat", _
-        "AXProcurCat", _
-        "AXItemGroup", _
-        "AXSuppACNum", _
-        "AX SuppName", _
-        "AXPurchUnit", _
-        "AXPurchPricePerUnit", _
-        "ItemPackSize", _
-        "NetWeight", _
-        "SellingPrice", _
-        "CustGroup", _
-        "EDIItem", _
-        "GTIN", _
-        "M_SPromoItem", _
-        "FromDate", _
-        "ToDate", _
-        "ReceivingDepot")
+    FGReviewFieldNames = Split( _
+        "AXItemCode|Company|ItemDesc|S21ItemDesc|SBCustName|VATGroup|" & _
+        "SupplierItemDesc|SuppItemCode|Site|Warehouse|AX_Location|StockedUOM|" & _
+        "ExistingAXItemCode|Sys21ItemCode|Sys21SuppCode|AXItemCat|AXProcurCat|" & _
+        "AXItemGroup|AXSuppACNum|AX SuppName|AXPurchUnit|AXPurchPricePerUnit|" & _
+        "ItemPackSize|NetWeight|SellingPrice|CustGroup|EDIItem|GTIN|" & _
+        "M_SPromoItem|FromDate|ToDate|ReceivingDepot", "|")
 End Function
 
-' Friendly captions, kept in the same order as FGReviewFieldNames().
 Private Function FGReviewCaptions() As Variant
-    FGReviewCaptions = Array( _
-        "AX Item Code", _
-        "Company", _
-        "Item Description", _
-        "Sys21 Item Description", _
-        "SB Customer Name", _
-        "VAT Group", _
-        "Supplier Item Description", _
-        "Supplier Item Code", _
-        "Site", _
-        "Warehouse", _
-        "AX Location", _
-        "Stocked UOM", _
-        "Existing AX Item Code", _
-        "Sys21 Item Code", _
-        "Sys21 Supplier Code", _
-        "AX Item Category", _
-        "AX Procurement Category", _
-        "AX Item Group", _
-        "AX Supplier Account Number", _
-        "AX Supplier Name", _
-        "AX Purchase Unit", _
-        "AX Purchase Price Per Unit", _
-        "Item Pack Size", _
-        "Net Weight", _
-        "Selling Price", _
-        "Customer Group", _
-        "EDI Item", _
-        "GTIN", _
-        "M&S Promo Item", _
-        "From Date", _
-        "To Date", _
-        "Receiving Depot")
+    FGReviewCaptions = Split( _
+        "AX Item Code|Company|Item Description|Sys21 Item Description|" & _
+        "SB Customer Name|VAT Group|Supplier Item Description|Supplier Item Code|" & _
+        "Site|Warehouse|AX Location|Stocked UOM|Existing AX Item Code|" & _
+        "Sys21 Item Code|Sys21 Supplier Code|AX Item Category|" & _
+        "AX Procurement Category|AX Item Group|AX Supplier Account Number|" & _
+        "AX Supplier Name|AX Purchase Unit|AX Purchase Price Per Unit|" & _
+        "Item Pack Size|Net Weight|Selling Price|Customer Group|EDI Item|GTIN|" & _
+        "M&S Promo Item|From Date|To Date|Receiving Depot", "|")
 End Function
 
 Private Function QueryExistsFG(ByVal queryName As String) As Boolean
