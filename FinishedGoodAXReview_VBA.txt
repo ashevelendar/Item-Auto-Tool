@@ -27,6 +27,14 @@ Private Const FG_QUERY_NAME As String = "qryFinishedGoodAXReview"
 Public Sub CreateFinishedGoodAXReviewForm()
     On Error GoTo BuildError
 
+    ' Always refresh the saved query first, so a rerun picks up the latest import.
+    CreateFinishedGoodAXReviewQuery
+    If Not QueryExistsFG(FG_QUERY_NAME) Then
+        MsgBox "The Finished Good review query could not be created.", _
+               vbExclamation, "Form Builder"
+        Exit Sub
+    End If
+
     Dim frm As Form
     Dim ctl As Control
     Dim formName As String
