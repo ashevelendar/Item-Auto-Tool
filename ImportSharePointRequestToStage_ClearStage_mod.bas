@@ -219,10 +219,10 @@ NextToken:
                 SetStageText rsStage, "CustGroup", GetFieldTextLegacyTypes(rsSource, "Customer Group")
                 SetStageText rsStage, "EDIItem", GetFieldTextLegacyTypes(rsSource, "EDI Item")
                 SetStageText rsStage, "GTIN", GetFieldTextLegacyTypes(rsSource, "GTIN")
-                SetStageText rsStage, "CustomerItemCode", GetFieldTextLegacyTypes(rsSource, "Customer Item Code")
-                SetStageText rsStage, "DateRangeFrom", GetFieldTextLegacyTypes(rsSource, "Date Range From")
-                SetStageText rsStage, "WmiCubeVolume", GetFieldTextLegacyTypes(rsSource, "WMI Data - Cube Volume")
-                SetStageText rsStage, "WmiCases", GetFieldTextLegacyTypes(rsSource, "WMI Data - Cases")
+                SetStageText rsStage, "CustomerItemCode", GetOptionalFieldTextFG(rsSource, "Customer Item Code")
+                SetStageText rsStage, "DateRangeFrom", GetOptionalFieldTextFG(rsSource, "Date Range From")
+                SetStageText rsStage, "WmiCubeVolume", GetOptionalFieldTextFG(rsSource, "WMI Data - Cube Volume")
+                SetStageText rsStage, "WmiCases", GetOptionalFieldTextFG(rsSource, "WMI Data - Cases")
                 SetStageText rsStage, "FromDate", GetFieldDateTextLegacyTypes(rsSource, "From Date")
                 SetStageText rsStage, "ToDate", GetFieldDateTextLegacyTypes(rsSource, "To Date")
                 SetStageText rsStage, "ReceivingDepot", GetFieldTextLegacyTypes(rsSource, "Receiving Depot")
@@ -1144,3 +1144,21 @@ Private Sub EnsureTextFieldFG(ByVal db As DAO.Database, ByVal tableName As Strin
         tdf.Fields.Refresh
     End If
 End Sub
+
+
+' Optional SharePoint fields must never stop the established import.
+' If a field is not present in this request's detail table, return blank.
+Private Function GetOptionalFieldTextFG(ByVal rs As DAO.Recordset, ByVal fieldName As String) As String
+    Dim fld As DAO.Field
+
+    For Each fld In rs.Fields
+        If StrComp(fld.Name, fieldName, vbTextCompare) = 0 Then
+            If Not IsNull(fld.Value) Then
+                GetOptionalFieldTextFG = CleanAXText(CStr(fld.Value))
+            End If
+            Exit Function
+        End If
+    Next fld
+
+    GetOptionalFieldTextFG = vbNullString
+End Function
