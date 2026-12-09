@@ -42,11 +42,10 @@ Public Sub CreateFinishedGoodAXReviewForm()
     formName = FG_FORM_NAME
 
     ' Remove a previous generated version so the builder can safely be rerun.
-    If CurrentProject.AllForms(formName).IsLoaded Then
-        DoCmd.Close acForm, formName, acSaveNo
-    End If
-
     If FormExistsFG(formName) Then
+        If CurrentProject.AllForms(formName).IsLoaded Then
+            DoCmd.Close acForm, formName, acSaveNo
+        End If
         DoCmd.DeleteObject acForm, formName
     End If
 
