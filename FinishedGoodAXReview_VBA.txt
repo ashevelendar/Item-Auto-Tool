@@ -1,0 +1,326 @@
+Option Compare Database
+Option Explicit
+
+' ============================================================================
+' FINISHED GOOD AX REVIEW
+'
+' Form name created by this module: FinishedGoodAXReview
+' Main form button: ButtonFinG
+'
+' The form reads the current imported Finished Good rows from SourceDocumentData
+' and joins the allocated AX code from NewAXItems through RecID.
+'
+' IMPORTANT:
+'   1. Add this module to the Access VBA project (for example, modFinishedGoodAXReview).
+'   2. Run CreateFinishedGoodAXReviewForm ONCE to create the form and controls.
+'   3. The main form's ButtonFinG_Click event opens it.
+'
+' Column order is deliberately centralised in FG_FIELD_MAP below. It currently
+' follows the sequence of the existing SourceDocumentData/NewAXItems mapping.
+' Adjust this array only if you need to change the review display order.
+' ============================================================================
+
+Private Const FG_FORM_NAME As String = "FinishedGoodAXReview"
+Private Const FG_QUERY_NAME As String = "qryFinishedGoodAXReview"
+
+' Creates or replaces the review form and its controls.
+Public Sub CreateFinishedGoodAXReviewForm()
+    On Error GoTo BuildError
+
+    Dim frm As Form
+    Dim ctl As Control
+    Dim formName As String
+    Dim leftPos As Long
+    Dim topPos As Long
+    Dim labelWidth As Long
+    Dim valueWidth As Long
+    Dim rowHeight As Long
+    Dim i As Long
+    Dim fieldNames As Variant
+    Dim captions As Variant
+
+    formName = FG_FORM_NAME
+
+    ' Remove a previous generated version so the builder can safely be rerun.
+    If CurrentProject.AllForms(formName).IsLoaded Then
+        DoCmd.Close acForm, formName, acSaveNo
+    End If
+
+    If FormExistsFG(formName) Then
+        DoCmd.DeleteObject acForm, formName
+    End If
+
+    ' Create a new, unbound form. A continuous form is not used because this
+    ' review is intended to show one Finished Good record at a time.
+    Set frm = CreateForm
+    frm.Caption = "Finished Good AX Item Review"
+    frm.RecordSource = FG_QUERY_NAME
+    frm.DefaultView = 0                 ' Single Form
+    frm.DividingLines = False
+    frm.NavigationButtons = True
+    frm.RecordSelectors = False
+    frm.AllowAdditions = False
+    frm.AllowDeletions = False
+    frm.AllowEdits = False
+    frm.AutoCenter = True
+    frm.Width = 11500
+    frm.ScrollBars = 2                  ' Vertical only
+    frm.Section(acDetail).Height = 9800
+
+    labelWidth = 3000
+    valueWidth = 7600
+    rowHeight = 360
+    leftPos = 360
+    topPos = 360
+
+    fieldNames = FGReviewFieldNames()
+    captions = FGReviewCaptions()
+
+    For i = LBound(fieldNames) To UBound(fieldNames)
+        Set ctl = CreateControl(frm.Name, acLabel, acDetail, , _
+                                CStr(captions(i)), leftPos, topPos, labelWidth, rowHeight)
+        ctl.Name = "lblFG_" & CStr(i + 1)
+        ctl.FontBold = True
+        ctl.FontSize = 9
+
+        Set ctl = CreateControl(frm.Name, acTextBox, acDetail, , _
+                                CStr(fieldNames(i)), leftPos + labelWidth + 120, _
+                                topPos, valueWidth, rowHeight)
+        ctl.Name = "txtFG_" & CStr(fieldNames(i))
+        ctl.ControlSource = "[" & CStr(fieldNames(i)) & "]"
+        ctl.Locked = True
+        ctl.Enabled = True
+        ctl.TabStop = False
+        ctl.FontSize = 9
+        ctl.BorderStyle = 1
+
+        topPos = topPos + rowHeight + 90
+    Next i
+
+    ' Add a close button at the bottom.
+    Set ctl = CreateControl(frm.Name, acCommandButton, acDetail, , _
+                            "Close", leftPos + labelWidth + 120, topPos + 180, 1800, 450)
+    ctl.Name = "cmdClose"
+    ctl.OnClick = "[Event Procedure]"
+
+    ' Save under the stable object name.
+    DoCmd.Save acForm, frm.Name
+    DoCmd.Close acForm, frm.Name, acSaveYes
+    DoCmd.Rename formName, acForm, frm.Name
+
+    ' A small event procedure is added to the generated form by the builder.
+    AddCloseButtonEventFG
+
+    MsgBox "Finished Good AX review form created successfully.", _
+           vbInformation, "Finished Good Review"
+    Exit Sub
+
+BuildError:
+    On Error Resume Next
+    If Not frm Is Nothing Then DoCmd.Close acForm, frm.Name, acSaveNo
+    MsgBox "The Finished Good form could not be created." & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbExclamation, "Form Builder"
+End Sub
+
+' Add the close event to the created form module.
+Private Sub AddCloseButtonEventFG()
+    On Error GoTo EventError
+
+    Dim mdl As Module
+    Dim formObjectName As String
+    Dim lineNumber As Long
+
+    formObjectName = FG_FORM_NAME
+    DoCmd.OpenForm formObjectName, acDesign
+    Set mdl = Forms(formObjectName).Module
+
+    lineNumber = mdl.CountOfLines + 1
+    mdl.InsertLines lineNumber, _
+        "Private Sub cmdClose_Click()" & vbCrLf & _
+        "    DoCmd.Close acForm, Me.Name, acSaveNo" & vbCrLf & _
+        "End Sub"
+
+    DoCmd.Close acForm, formObjectName, acSaveYes
+    Exit Sub
+
+EventError:
+    ' The form itself remains usable even if Access blocks programmatic module
+    ' editing. The user can close it through the standard form close control.
+    On Error Resume Next
+    DoCmd.Close acForm, FG_FORM_NAME, acSaveNo
+End Sub
+
+' Main form button visibility. It is visible only when the current imported
+' SourceDocumentData batch contains Finished Goods.
+Public Sub UpdateFinishedGoodButtonVisibility()
+    On Error GoTo VisibilityError
+
+    If Not CurrentProject.AllForms("main").IsLoaded Then Exit Sub
+
+    Forms!main!ButtonFinG.Visible = _
+        (DCount("*", "SourceDocumentData", "[ItemType]='FIN'") > 0)
+
+    Exit Sub
+
+VisibilityError:
+    ' Keep the main form usable if a field/control is not present yet.
+    On Error Resume Next
+    If CurrentProject.AllForms("main").IsLoaded Then
+        Forms!main!ButtonFinG.Visible = False
+    End If
+End Sub
+
+' Opens the review only after AX codes have been assigned successfully.
+Public Sub OpenFinishedGoodAXReview()
+    On Error GoTo OpenError
+
+    If DCount("*", "SourceDocumentData", "[ItemType]='FIN'") = 0 Then
+        MsgBox "There are no Finished Goods in the current import.", _
+               vbInformation, "Finished Good Review"
+        Exit Sub
+    End If
+
+    If DCount("*", FG_QUERY_NAME, "[AXItemCode] Is Null OR [AXItemCode]=''") > 0 Then
+        MsgBox "The AX Item Code update has not completed for every Finished Good." & _
+               vbCrLf & "Run AX Update first, then open this review.", _
+               vbExclamation, "AX Item Codes Not Updated"
+        Exit Sub
+    End If
+
+    DoCmd.OpenForm FG_FORM_NAME, acNormal
+    Exit Sub
+
+OpenError:
+    MsgBox "The Finished Good review could not be opened." & vbCrLf & _
+           "Check that the form builder has been run and that the query can be created." & _
+           vbCrLf & "Error " & Err.Number & ": " & Err.Description, _
+           vbExclamation, "Finished Good Review"
+End Sub
+
+' Creates/replaces the saved query used by the review form.
+Public Sub CreateFinishedGoodAXReviewQuery()
+    On Error GoTo QueryError
+
+    Dim db As DAO.Database
+    Dim qdf As DAO.QueryDef
+    Dim sql As String
+
+    Set db = CurrentDb
+
+    On Error Resume Next
+    db.QueryDefs.Delete FG_QUERY_NAME
+    On Error GoTo QueryError
+
+    sql = "SELECT " & _
+          "S.[RecID], " & _
+          "Format(Nz(N.[NewAXItemCode],''),'000000') AS [AXItemCode], " & _
+          "S.[Company], S.[ItemDesc], S.[S21ItemDesc], S.[SBCustName], " & _
+          "S.[VATGroup], S.[SupplierItemDesc], S.[SuppItemCode], " & _
+          "S.[Site], S.[Warehouse], S.[AX_Location], S.[StockedUOM], " & _
+          "S.[ExistingAXItemCode], S.[Sys21ItemCode], S.[Sys21SuppCode], " & _
+          "S.[AXItemCat], S.[AXProcurCat], S.[AXItemGroup], " & _
+          "S.[AXSuppACNum], S.[AX SuppName], S.[AXPurchUnit], " & _
+          "S.[AXPurchPricePerUnit], S.[ItemPackSize], S.[NetWeight], " & _
+          "S.[SellingPrice], S.[CustGroup], S.[EDIItem], S.[GTIN], " & _
+          "S.[M_SPromoItem], S.[FromDate], S.[ToDate], S.[ReceivingDepot] " & _
+          "FROM [SourceDocumentData] AS S " & _
+          "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID] " & _
+          "WHERE S.[ItemType]='FIN' " & _
+          "ORDER BY S.[Company], S.[ItemDesc];"
+
+    Set qdf = db.CreateQueryDef(FG_QUERY_NAME, sql)
+    Set qdf = Nothing
+    Set db = Nothing
+    Exit Sub
+
+QueryError:
+    MsgBox "The Finished Good review query could not be created." & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbExclamation, "Query Builder"
+End Sub
+
+' The field sequence displayed on the form.
+Private Function FGReviewFieldNames() As Variant
+    FGReviewFieldNames = Array( _
+        "AXItemCode", _
+        "Company", _
+        "ItemDesc", _
+        "S21ItemDesc", _
+        "SBCustName", _
+        "VATGroup", _
+        "SupplierItemDesc", _
+        "SuppItemCode", _
+        "Site", _
+        "Warehouse", _
+        "AX_Location", _
+        "StockedUOM", _
+        "ExistingAXItemCode", _
+        "Sys21ItemCode", _
+        "Sys21SuppCode", _
+        "AXItemCat", _
+        "AXProcurCat", _
+        "AXItemGroup", _
+        "AXSuppACNum", _
+        "AX SuppName", _
+        "AXPurchUnit", _
+        "AXPurchPricePerUnit", _
+        "ItemPackSize", _
+        "NetWeight", _
+        "SellingPrice", _
+        "CustGroup", _
+        "EDIItem", _
+        "GTIN", _
+        "M_SPromoItem", _
+        "FromDate", _
+        "ToDate", _
+        "ReceivingDepot")
+End Function
+
+' Friendly captions, kept in the same order as FGReviewFieldNames().
+Private Function FGReviewCaptions() As Variant
+    FGReviewCaptions = Array( _
+        "AX Item Code", _
+        "Company", _
+        "Item Description", _
+        "Sys21 Item Description", _
+        "SB Customer Name", _
+        "VAT Group", _
+        "Supplier Item Description", _
+        "Supplier Item Code", _
+        "Site", _
+        "Warehouse", _
+        "AX Location", _
+        "Stocked UOM", _
+        "Existing AX Item Code", _
+        "Sys21 Item Code", _
+        "Sys21 Supplier Code", _
+        "AX Item Category", _
+        "AX Procurement Category", _
+        "AX Item Group", _
+        "AX Supplier Account Number", _
+        "AX Supplier Name", _
+        "AX Purchase Unit", _
+        "AX Purchase Price Per Unit", _
+        "Item Pack Size", _
+        "Net Weight", _
+        "Selling Price", _
+        "Customer Group", _
+        "EDI Item", _
+        "GTIN", _
+        "M&S Promo Item", _
+        "From Date", _
+        "To Date", _
+        "Receiving Depot")
+End Function
+
+Private Function FormExistsFG(ByVal formName As String) As Boolean
+    Dim obj As AccessObject
+
+    For Each obj In CurrentProject.AllForms
+        If StrComp(obj.Name, formName, vbTextCompare) = 0 Then
+            FormExistsFG = True
+            Exit Function
+        End If
+    Next obj
+End Function
