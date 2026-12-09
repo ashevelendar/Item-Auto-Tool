@@ -116,10 +116,17 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Exit Sub
 
 BuildError:
-    On Error Resume Next
-    If Not frm Is Nothing Then DoCmd.Close acForm, frm.Name, acSaveNo
+    ' Preserve and report the original error. Do not attempt to close the
+    ' temporary form here, because a failed CreateForm/Save operation can
+    ' leave Access with a temporary form name that DoCmd.Close cannot resolve.
+    Dim buildErrorNumber As Long
+    Dim buildErrorDescription As String
+
+    buildErrorNumber = Err.Number
+    buildErrorDescription = Err.Description
+
     MsgBox "The Finished Good form could not be created." & vbCrLf & _
-           "Error " & Err.Number & ": " & Err.Description, _
+           "Error " & buildErrorNumber & ": " & buildErrorDescription, _
            vbExclamation, "Form Builder"
 End Sub
 
