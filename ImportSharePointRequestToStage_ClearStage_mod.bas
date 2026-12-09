@@ -219,6 +219,10 @@ NextToken:
                 SetStageText rsStage, "CustGroup", GetFieldTextLegacyTypes(rsSource, "Customer Group")
                 SetStageText rsStage, "EDIItem", GetFieldTextLegacyTypes(rsSource, "EDI Item")
                 SetStageText rsStage, "GTIN", GetFieldTextLegacyTypes(rsSource, "GTIN")
+                SetStageText rsStage, "CustomerItemCode", GetFieldTextLegacyTypes(rsSource, "Customer Item Code")
+                SetStageText rsStage, "DateRangeFrom", GetFieldTextLegacyTypes(rsSource, "Date Range From")
+                SetStageText rsStage, "WmiCubeVolume", GetFieldTextLegacyTypes(rsSource, "WMI Data - Cube Volume")
+                SetStageText rsStage, "WmiCases", GetFieldTextLegacyTypes(rsSource, "WMI Data - Cases")
                 SetStageText rsStage, "FromDate", GetFieldDateTextLegacyTypes(rsSource, "From Date")
                 SetStageText rsStage, "ToDate", GetFieldDateTextLegacyTypes(rsSource, "To Date")
                 SetStageText rsStage, "ReceivingDepot", GetFieldTextLegacyTypes(rsSource, "Receiving Depot")
@@ -1112,3 +1116,31 @@ Private Function ExtractExistingAllergenCodesLegacyTypes(ByRef descriptionText A
 
 End Function
 
+
+
+' Adds the extra Finished Good review fields to the staging table when needed.
+Private Sub EnsureFGReviewFieldsOnTable(ByVal db As DAO.Database, ByVal tableName As String)
+    EnsureTextFieldFG db, tableName, "CustomerItemCode", 255
+    EnsureTextFieldFG db, tableName, "DateRangeFrom", 100
+    EnsureTextFieldFG db, tableName, "WmiCubeVolume", 100
+    EnsureTextFieldFG db, tableName, "WmiCases", 100
+End Sub
+
+Private Sub EnsureTextFieldFG(ByVal db As DAO.Database, ByVal tableName As String, ByVal fieldName As String, ByVal fieldSize As Integer)
+    Dim tdf As DAO.TableDef
+    Dim fld As DAO.Field
+    Dim found As Boolean
+
+    Set tdf = db.TableDefs(tableName)
+    For Each fld In tdf.Fields
+        If StrComp(fld.Name, fieldName, vbTextCompare) = 0 Then
+            found = True
+            Exit For
+        End If
+    Next fld
+
+    If Not found Then
+        tdf.Fields.Append tdf.CreateField(fieldName, dbText, fieldSize)
+        tdf.Fields.Refresh
+    End If
+End Sub
