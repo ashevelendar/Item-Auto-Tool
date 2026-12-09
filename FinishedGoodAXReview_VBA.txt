@@ -99,19 +99,10 @@ Public Sub CreateFinishedGoodAXReviewForm()
         topPos = topPos + rowHeight + 90
     Next i
 
-    ' Add a close button at the bottom.
-    Set ctl = CreateControl(frm.Name, acCommandButton, acDetail, , _
-                            "Close", leftPos + labelWidth + 120, topPos + 180, 1800, 450)
-    ctl.Name = "cmdClose"
-    ctl.OnClick = "[Event Procedure]"
-
-    ' Save under the stable object name.
+    ' Use Access' standard close control. No form class/module is required.
     DoCmd.Save acForm, frm.Name
     DoCmd.Close acForm, frm.Name, acSaveYes
     DoCmd.Rename formName, acForm, frm.Name
-
-    ' A small event procedure is added to the generated form by the builder.
-    AddCloseButtonEventFG
 
     MsgBox "Finished Good AX review form created successfully.", _
            vbInformation, "Finished Good Review"
@@ -123,34 +114,6 @@ BuildError:
     MsgBox "The Finished Good form could not be created." & vbCrLf & _
            "Error " & Err.Number & ": " & Err.Description, _
            vbExclamation, "Form Builder"
-End Sub
-
-' Add the close event to the created form module.
-Private Sub AddCloseButtonEventFG()
-    On Error GoTo EventError
-
-    Dim mdl As Module
-    Dim formObjectName As String
-    Dim lineNumber As Long
-
-    formObjectName = FG_FORM_NAME
-    DoCmd.OpenForm formObjectName, acDesign
-    Set mdl = Forms(formObjectName).Module
-
-    lineNumber = mdl.CountOfLines + 1
-    mdl.InsertLines lineNumber, _
-        "Private Sub cmdClose_Click()" & vbCrLf & _
-        "    DoCmd.Close acForm, Me.Name, acSaveNo" & vbCrLf & _
-        "End Sub"
-
-    DoCmd.Close acForm, formObjectName, acSaveYes
-    Exit Sub
-
-EventError:
-    ' The form itself remains usable even if Access blocks programmatic module
-    ' editing. The user can close it through the standard form close control.
-    On Error Resume Next
-    DoCmd.Close acForm, FG_FORM_NAME, acSaveNo
 End Sub
 
 ' Main form button visibility. It is visible only when the current imported
