@@ -183,7 +183,7 @@ Public Sub CreateFinishedGoodAXReviewQuery()
 
     sql = "SELECT S.[RecID], "
     sql = sql & "IIf(Nz(N.[NewAXItemCode],'')<>'',N.[NewAXItemCode],S.[ExistingAXItemCode]) AS [AXItemCode], "
-    sql = sql & FGSelectField(db, "CustomerItemCode", "CustomerItemCode") & ", "
+    sql = sql & FGCustomerItemCodeSelect(db) & ", "
     sql = sql & FGSelectField(db, "ItemPackSize", "ItemPackSize") & ", "
     sql = sql & FGSelectField(db, "NetWeight", "NetWeight") & ", "
     sql = sql & FGSelectField(db, "EDIItem", "EDIItem") & ", "
@@ -208,6 +208,48 @@ QueryError:
            "Error " & Err.Number & ": " & Err.Description, _
            vbExclamation, "Query Builder"
 End Sub
+
+Private Function FGCustomerItemCodeSelect(ByVal db As DAO.Database) As String
+    If FGFieldExists(db, "SourceDocumentData", "CustomerItemCode") Then
+        FGCustomerItemCodeSelect = _
+            "IIf(Len(Trim(Nz(S.[CustomerItemCode],'')))>0," & _
+            "S.[CustomerItemCode],GetFGCustomerItemCode(S.[ItemDesc])) AS [CustomerItemCode]"
+    Else
+        FGCustomerItemCodeSelect = _
+            "GetFGCustomerItemCode(S.[ItemDesc]) AS [CustomerItemCode]"
+    End If
+End Function
+
+' Standard Finished Good descriptions start with the numeric Customer Item Code.
+' Assembly and Sandwich descriptions start with text (Assy / SW), so return blank.
+Public Function GetFGCustomerItemCode(ByVal itemDescription As Variant) As String
+    Dim descriptionText As String
+    Dim firstToken As String
+    Dim separatorPosition As Long
+    Dim i As Long
+    Dim ch As String
+
+    If IsNull(itemDescription) Or IsEmpty(itemDescription) Then Exit Function
+
+    descriptionText = Trim$(CStr(itemDescription))
+    If Len(descriptionText) = 0 Then Exit Function
+
+    separatorPosition = InStr(1, descriptionText, " ")
+    If separatorPosition > 0 Then
+        firstToken = Left$(descriptionText, separatorPosition - 1)
+    Else
+        firstToken = descriptionText
+    End If
+
+    If Len(firstToken) = 0 Then Exit Function
+
+    For i = 1 To Len(firstToken)
+        ch = Mid$(firstToken, i, 1)
+        If ch < "0" Or ch > "9" Then Exit Function
+    Next i
+
+    GetFGCustomerItemCode = firstToken
+End Function
 
 Private Function FGSelectField(ByVal db As DAO.Database, _
                                ByVal sourceField As String, _
