@@ -1,8 +1,9 @@
 Option Compare Database
 Option Explicit
 
-' Finished Good AX review, continuous list view.
-' Run CreateFinishedGoodAXReviewForm once after importing this module.
+' Finished Goods AX review.
+' Follows the same pattern as SupplierAXReview:
+' SourceDocumentData is the review source and NewAXItems is joined by RecID.
 Private Const FG_FORM_NAME As String = "FinishedGoodAXReview"
 Private Const FG_QUERY_NAME As String = "qryFinishedGoodAXReview"
 
@@ -17,12 +18,11 @@ Public Sub CreateFinishedGoodAXReviewForm()
     Dim widths As Variant
     Dim i As Long
     Dim x As Long
-    Dim formWidth As Long
     Dim showField As Boolean
     Dim showDates As Boolean
     Dim buildStage As String
 
-    buildStage = "Refreshing review query"
+    buildStage = "Creating Finished Goods review query"
     CreateFinishedGoodAXReviewQuery
     If Not QueryExistsFG(FG_QUERY_NAME) Then Exit Sub
 
@@ -65,7 +65,8 @@ Public Sub CreateFinishedGoodAXReviewForm()
     x = 240
 
     For i = LBound(fieldNames) To UBound(fieldNames)
-        buildStage = "Checking visibility for " & CStr(fieldNames(i))
+        buildStage = "Checking column " & CStr(fieldNames(i))
+
         If CStr(fieldNames(i)) = "FromDate" Or CStr(fieldNames(i)) = "ToDate" Then
             showField = showDates
         ElseIf CStr(fieldNames(i)) = "AXItemCode" Then
@@ -75,7 +76,6 @@ Public Sub CreateFinishedGoodAXReviewForm()
         End If
 
         If showField Then
-            buildStage = "Creating heading for " & CStr(fieldNames(i))
             Set ctl = CreateControl(tempFormName, acLabel, acHeader, , _
                 CStr(captions(i)), x, 90, CLng(widths(i)), 360)
             ctl.Name = "lblFG_" & CStr(fieldNames(i))
@@ -83,7 +83,6 @@ Public Sub CreateFinishedGoodAXReviewForm()
             ctl.FontSize = 9
             ctl.TextAlign = 1
 
-            buildStage = "Creating data column for " & CStr(fieldNames(i))
             Set ctl = CreateControl(tempFormName, acTextBox, acDetail, , _
                 CStr(fieldNames(i)), x, 30, CLng(widths(i)), 330)
             ctl.Name = "txtFG_" & CStr(fieldNames(i))
@@ -97,16 +96,14 @@ Public Sub CreateFinishedGoodAXReviewForm()
         End If
     Next i
 
-    formWidth = x + 240
-    frm.Width = formWidth
+    frm.Width = x + 240
 
-    buildStage = "Saving continuous review form"
+    buildStage = "Saving review form"
     DoCmd.Save acForm, tempFormName
     DoCmd.Close acForm, tempFormName, acSaveYes
     DoCmd.Rename FG_FORM_NAME, acForm, tempFormName
 
-    MsgBox "Finished Good AX review form created successfully." & vbCrLf & _
-           "The form now shows all imported items as rows, with unused columns hidden.", _
+    MsgBox "Finished Good AX review form created successfully.", _
            vbInformation, "Finished Good Review"
     Exit Sub
 
@@ -123,13 +120,18 @@ End Sub
 
 Public Sub UpdateFinishedGoodButtonVisibility()
     On Error GoTo VisibilityError
-    If Not CurrentProject.AllForms("main").IsLoaded Then Exit Sub
-    Forms!main!ButtonFinG.Visible = _
+
+    If Not CurrentProject.AllForms("Main").IsLoaded Then Exit Sub
+
+    Forms("Main").Controls("ButtonFinG").Visible = _
         (DCount("*", "SourceDocumentData", "[ItemType]='FIN'") > 0)
     Exit Sub
+
 VisibilityError:
     On Error Resume Next
-    If CurrentProject.AllForms("main").IsLoaded Then Forms!main!ButtonFinG.Visible = False
+    If CurrentProject.AllForms("Main").IsLoaded Then
+        Forms("Main").Controls("ButtonFinG").Visible = False
+    End If
 End Sub
 
 Public Sub OpenFinishedGoodAXReview()
@@ -142,10 +144,18 @@ Public Sub OpenFinishedGoodAXReview()
     End If
 
     CreateFinishedGoodAXReviewQuery
+
     If DCount("*", FG_QUERY_NAME, "[AXItemCode] Is Null OR [AXItemCode]=''") > 0 Then
         MsgBox "The AX Item Code update has not completed for every Finished Good." & _
                vbCrLf & "Run AX Update first, then open this review.", _
                vbExclamation, "AX Item Codes Not Updated"
+        Exit Sub
+    End If
+
+    If Not FormExistsFG(FG_FORM_NAME) Then
+        MsgBox "The Finished Good review form has not been built yet. " & _
+               "Run CreateFinishedGoodAXReviewForm from the Immediate Window first.", _
+               vbInformation, "Finished Good Review"
         Exit Sub
     End If
 
@@ -166,23 +176,23 @@ Public Sub CreateFinishedGoodAXReviewQuery()
     Dim sql As String
 
     Set db = CurrentDb
+
     On Error Resume Next
     db.QueryDefs.Delete FG_QUERY_NAME
     On Error GoTo QueryError
 
     sql = "SELECT S.[RecID], "
     sql = sql & "IIf(Nz(N.[NewAXItemCode],'')<>'',N.[NewAXItemCode],S.[ExistingAXItemCode]) AS [AXItemCode], "
-    sql = sql & "S.[ExistingAXItemCode], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[CustomerItemCode],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[CustomerItemCode]) AS [CustomerItemCode], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[ItemPackSize],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[ItemPackSize]) AS [ItemPackSize], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[NetWeight],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[NetWeight]) AS [NetWeight], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[EDIItem],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[EDIItem]) AS [EDIItem], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[GTIN],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[GTIN]) AS [GTIN], "
-    sql = sql & "S.[DateRangeFrom], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[FromDate],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[FromDate]) AS [FromDate], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[ToDate],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[ToDate]) AS [ToDate], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[WmiCubeVolume],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[WmiCubeVolume]) AS [WmiCubeVolume], "
-    sql = sql & "IIf(UCase(Trim(Nz(S.[WmiCases],''))) In ('','MISSING','N/A','NA','NONE'),Null,S.[WmiCases]) AS [WmiCases] "
+    sql = sql & FGSelectField(db, "CustomerItemCode", "CustomerItemCode") & ", "
+    sql = sql & FGSelectField(db, "ItemPackSize", "ItemPackSize") & ", "
+    sql = sql & FGSelectField(db, "NetWeight", "NetWeight") & ", "
+    sql = sql & FGSelectField(db, "EDIItem", "EDIItem") & ", "
+    sql = sql & FGSelectField(db, "GTIN", "GTIN") & ", "
+    sql = sql & FGSelectField(db, "DateRangeFrom", "DateRangeFrom") & ", "
+    sql = sql & FGSelectField(db, "FromDate", "FromDate") & ", "
+    sql = sql & FGSelectField(db, "ToDate", "ToDate") & ", "
+    sql = sql & FGSelectField(db, "WmiCubeVolume", "WmiCubeVolume") & ", "
+    sql = sql & FGSelectField(db, "WmiCases", "WmiCases") & " "
     sql = sql & "FROM [SourceDocumentData] AS S "
     sql = sql & "LEFT JOIN [NewAXItems] AS N ON S.[RecID]=N.[RecID] "
     sql = sql & "WHERE S.[ItemType]='FIN' "
@@ -199,7 +209,32 @@ QueryError:
            vbExclamation, "Query Builder"
 End Sub
 
-Private Function FGHasUsefulData(ByVal fieldName As String, ByVal dateFlag As Boolean) As Boolean
+Private Function FGSelectField(ByVal db As DAO.Database, _
+                               ByVal sourceField As String, _
+                               ByVal aliasName As String) As String
+    If FGFieldExists(db, "SourceDocumentData", sourceField) Then
+        FGSelectField = "S.[" & sourceField & "] AS [" & aliasName & "]"
+    Else
+        FGSelectField = "Null AS [" & aliasName & "]"
+    End If
+End Function
+
+Private Function FGFieldExists(ByVal db As DAO.Database, _
+                               ByVal tableName As String, _
+                               ByVal fieldName As String) As Boolean
+    Dim fld As DAO.Field
+    On Error GoTo NotFound
+    For Each fld In db.TableDefs(tableName).Fields
+        If StrComp(fld.Name, fieldName, vbTextCompare) = 0 Then
+            FGFieldExists = True
+            Exit Function
+        End If
+    Next fld
+NotFound:
+End Function
+
+Private Function FGHasUsefulData(ByVal fieldName As String, _
+                                 ByVal dateFlag As Boolean) As Boolean
     On Error GoTo SafeExit
 
     Dim rs As DAO.Recordset
@@ -214,7 +249,8 @@ Private Function FGHasUsefulData(ByVal fieldName As String, ByVal dateFlag As Bo
             If Len(valueText) > 0 Then
                 If valueText <> "MISSING" And valueText <> "N/A" And _
                    valueText <> "NA" And valueText <> "NONE" Then
-                    If Not (dateFlag And (valueText = "NO" Or valueText = "FALSE" Or valueText = "0")) Then
+                    If Not (dateFlag And (valueText = "NO" Or _
+                        valueText = "FALSE" Or valueText = "0")) Then
                         FGHasUsefulData = True
                         Exit Do
                     End If
