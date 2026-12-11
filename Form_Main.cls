@@ -1038,10 +1038,12 @@ Next r
 ' items. Keep the export headers but remove every ApprovedSupplier data row.
 wsError = "ApprovedSupplier cleanup"
 
-lastSupplierRow = wsSupplier.UsedRange.Row + wsSupplier.UsedRange.Rows.Count - 1
+If mixItems.Count > 0 Then
+    lastSupplierRow = wsSupplier.UsedRange.Row + wsSupplier.UsedRange.Rows.Count - 1
 
-If lastSupplierRow >= 2 Then
-    wsSupplier.Rows("2:" & CStr(lastSupplierRow)).Delete
+    If lastSupplierRow >= 2 Then
+        wsSupplier.Rows("2:" & CStr(lastSupplierRow)).Delete
+    End If
 End If
 
 ' ============================================================
@@ -1319,6 +1321,7 @@ xlBook.Close False
 xlApp.Quit
 
 Set itemData = Nothing
+Set mixItems = Nothing
 Set mixWipItems = Nothing
 Set costGroups = Nothing
 Set itemSites = Nothing
