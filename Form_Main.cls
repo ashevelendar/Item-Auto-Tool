@@ -132,7 +132,11 @@ MsgBox ("Failed S21 Item Exist Validation")
 
 Else
 
-If DCount("*", "AllPassFail", "SupplierVal = 'Fail'") > 0 Then
+' Mixes are identified by their Sys21 code. Supplier/procurement-category failures
+' are intentionally ignored for those rows because export post-processing
+' removes the supplier and procurement category values for Mixes.
+If DCount("*", "AllPassFail", _
+    "SupplierVal = 'Fail' AND NOT (Sys21ItemCode Like 'MM[A-Z]###[A-Z][A-Z]')") > 0 Then
 MsgBox ("Failed AX Supplier Validation")
 
 Else
@@ -837,6 +841,18 @@ Dim costGroups As Object
 Dim itemSites As Object
 Dim mixWipItems As Object
 Dim itemData As Object
+Dim mixItems As Object
+Dim rsMix As DAO.Recordset
+Dim sys21Code As String
+Dim costGroupColumn As Long
+Dim colPmfProductType As Long
+Dim colPrimaryVendor As Long
+Dim colCategory As Long
+Dim colCategoryHierarchy As Long
+Dim colDimension3 As Long
+Dim colDimension5 As Long
+Dim colDimension7 As Long
+Dim colItemGroup As Long
 Dim lastItemRow As Long
 Dim lastOrderRow As Long
 Dim lastCrossRow As Long
@@ -875,6 +891,32 @@ Set costGroups = CreateObject("Scripting.Dictionary")
 Set itemSites = CreateObject("Scripting.Dictionary")
 Set mixWipItems = CreateObject("Scripting.Dictionary")
 Set itemData = CreateObject("Scripting.Dictionary")
+Set mixItems = CreateObject("Scripting.Dictionary")
+mixItems.CompareMode = vbTextCompare
+
+' Build the Mix lookup from the imported S21 code and AX item-code pair.
+' NewAXItemCode is used for new items; ExistingAXItemCode is used for releases.
+Set rsMix = CurrentDb.OpenRecordset( _
+    "SELECT [ExistingAXItemCode], [NewAXItemCode], [Sys21ItemCode] " & _
+    "FROM [SourceDocumentData]", dbOpenSnapshot)
+
+Do While Not rsMix.EOF
+    itemID = Trim$(CStr(Nz(rsMix.Fields("NewAXItemCode").Value, vbNullString)))
+    If Len(itemID) = 0 Then
+        itemID = Trim$(CStr(Nz(rsMix.Fields("ExistingAXItemCode").Value, vbNullString)))
+    End If
+
+    sys21Code = Trim$(CStr(Nz(rsMix.Fields("Sys21ItemCode").Value, vbNullString)))
+
+    If Len(itemID) > 0 And IsMixSys21Code(sys21Code) Then
+        mixItems(itemID) = True
+    End If
+
+    rsMix.MoveNext
+Loop
+
+rsMix.Close
+Set rsMix = Nothing
 
 ' ------------------------------------------------------------
 ' FIND R_Name COLUMN IN Item_Main
@@ -895,6 +937,17 @@ If rNameColumn = 0 Then
               "Could not find the R_Name column in Item_Main."
 End If
 
+' Resolve the export columns by their actual headers.
+costGroupColumn = FindExportHeaderColumn(wsMain, "A_CostGroupId")
+colPmfProductType = FindExportHeaderColumn(wsMain, "A_PmfProductType")
+colPrimaryVendor = FindExportHeaderColumn(wsMain, "A_PrimaryVendorId")
+colCategory = FindExportHeaderColumn(wsMain, "A_Category")
+colCategoryHierarchy = FindExportHeaderColumn(wsMain, "A_CategoryHierarchy")
+colDimension3 = FindExportHeaderColumn(wsMain, "A_DIMENSION3")
+colDimension5 = FindExportHeaderColumn(wsMain, "A_DIMENSION5")
+colDimension7 = FindExportHeaderColumn(wsMain, "A_DIMENSION7")
+colItemGroup = FindExportHeaderColumn(wsMain, "O_ItemGroupId")
+
 ' ------------------------------------------------------------
 ' Item_Main
 ' A_ItemId = column A
@@ -907,7 +960,7 @@ For r = 2 To lastItemRow
 
     itemID = Trim(CStr(wsMain.Cells(r, 1).value))
     rName = Trim(CStr(wsMain.Cells(r, rNameColumn).value))
-    costGroup = Trim(UCase(CStr(wsMain.Cells(r, 10).value)))
+    costGroup = Trim$(UCase$(CStr(wsMain.Cells(r, costGroupColumn).Value)))
 
     ' --------------------------------------------------------
     ' MIX / WIP COST-GROUP OVERRIDES
@@ -923,15 +976,22 @@ For r = 2 To lastItemRow
     ' must be explicitly converted to MX.
     '
     ' WIP is explicitly converted to IW.
-If UCase(Left(rName, 3)) = "MIX" Then
+If mixItems.exists(itemID) Then
 
     costGroup = "MX"
+    mixWipItems(itemID) = "MIX"
 
-    If itemID <> "" Then
-        mixWipItems(itemID) = "MIX"
-    End If
+    ' Mix-specific BIS Item_Main values.
+    wsMain.Cells(r, colPmfProductType).Value = "BOM"
+    wsMain.Cells(r, colPrimaryVendor).ClearContents
+    wsMain.Cells(r, colCategory).ClearContents
+    wsMain.Cells(r, colCategoryHierarchy).ClearContents
+    wsMain.Cells(r, colDimension3).ClearContents
+    wsMain.Cells(r, colDimension5).Value = "3000"
+    wsMain.Cells(r, colDimension7).Value = "3000"
+    wsMain.Cells(r, colItemGroup).Value = "3000"
 
-ElseIf UCase(Left(rName, 3)) = "WIP" Then
+ElseIf UCase$(Left$(rName, 3)) = "WIP" Then
 
     costGroup = "IW"
 
@@ -942,7 +1002,7 @@ ElseIf UCase(Left(rName, 3)) = "WIP" Then
 End If
 
 ' Write the calculated Cost Group back to Item_Main.
-wsMain.Cells(r, 10).value = costGroup
+wsMain.Cells(r, costGroupColumn).Value = costGroup
 
 If itemID <> "" Then
     costGroups(itemID) = costGroup
@@ -979,36 +1039,15 @@ Next r
 ' ============================================================
 ' APPROVED SUPPLIER CLEANUP
 ' ============================================================
-' Mix/WIP items are manufactured products and should not have
-' ApprovedSupplier records.
-'
-' ApprovedSupplier:
-'   Column B = ItemId
-'
-' Match:
-'   ApprovedSupplier.ItemId = Item_Main.A_ItemId
-'
-' Only ApprovedSupplier rows belonging to Mix/WIP items are deleted.
-' All other ApprovedSupplier records are retained.
-'
-' Header row is retained.
+' Packaging-page Mix requests are manufactured products, not purchased
+' items. Keep the export headers but remove every ApprovedSupplier data row.
 wsError = "ApprovedSupplier cleanup"
 
-lastSupplierRow = wsSupplier.Cells(wsSupplier.Rows.Count, "B").End(-4162).Row
+lastSupplierRow = wsSupplier.UsedRange.Row + wsSupplier.UsedRange.Rows.Count - 1
 
-For r = lastSupplierRow To 2 Step -1
-
-    itemID = Trim(CStr(wsSupplier.Cells(r, 2).value))
-
-    If itemID <> "" Then
-
-        If mixWipItems.exists(itemID) Then
-            wsSupplier.Rows(r).Delete
-        End If
-
-    End If
-
-Next r
+If lastSupplierRow >= 2 Then
+    wsSupplier.Rows("2:" & CStr(lastSupplierRow)).Delete
+End If
 
 ' ============================================================
 ' ============================================================
@@ -1332,6 +1371,37 @@ If Not MainFullProcessRunning Then
 End If
 
 End Sub
+
+Private Function IsMixSys21Code(ByVal sourceCode As String) As Boolean
+    sourceCode = UCase$(Trim$(sourceCode))
+
+    ' Exact structure: MM + one alphabetic mix-family letter + 3 digits + 2 letters.
+    IsMixSys21Code = (sourceCode Like "MM[A-Z]###[A-Z][A-Z]")
+End Function
+
+
+Private Function FindExportHeaderColumn(ByVal ws As Object, ByVal headerName As String) As Long
+    Dim lastColumn As Long
+    Dim c As Long
+    Dim headerValue As Variant
+
+    lastColumn = ws.Cells(1, ws.Columns.Count).End(-4159).Column
+
+    For c = 1 To lastColumn
+        headerValue = ws.Cells(1, c).Value
+
+        If Not IsError(headerValue) And Not IsNull(headerValue) Then
+            If StrComp(Trim$(CStr(headerValue)), headerName, vbTextCompare) = 0 Then
+                FindExportHeaderColumn = c
+                Exit Function
+            End If
+        End If
+    Next c
+
+    Err.Raise vbObjectError + 1220, "FindExportHeaderColumn", _
+              "Could not find the '" & headerName & "' column in worksheet '" & ws.Name & "'."
+End Function
+
 
 Private Sub BuildEDIDataSheet(ByVal xlBook As Object, ByVal costGroups As Object)
 
