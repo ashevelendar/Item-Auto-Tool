@@ -965,41 +965,36 @@ For r = 2 To lastItemRow
     ' --------------------------------------------------------
     ' MIX / WIP COST-GROUP OVERRIDES
     ' --------------------------------------------------------
-    ' R_Name starts with:
-    '   MIX -> Cost Group MX
-    '   WIP -> Cost Group IW
+    ' Mixes are identified by the exact Sys21 code structure:
+    '   MM + one letter + three digits + two letters.
+    ' WIP items retain their existing R_Name prefix rule.
     '
-    ' Mix/WIP items are manufactured items, not purchased RM/PK
-    ' items, so they are tracked separately from normal cost groups.
-    '
-    ' The source system does not naturally generate MX, so MIX
-    ' must be explicitly converted to MX.
-    '
-    ' WIP is explicitly converted to IW.
-If mixItems.exists(itemID) Then
+    ' Both are manufactured items and are tracked separately from
+    ' normal purchased RM/PK items.
+    If mixItems.exists(itemID) Then
 
-    costGroup = "MX"
-    mixWipItems(itemID) = "MIX"
+        costGroup = "MX"
+        mixWipItems(itemID) = "MIX"
 
-    ' Mix-specific BIS Item_Main values.
-    wsMain.Cells(r, colPmfProductType).Value = "BOM"
-    wsMain.Cells(r, colPrimaryVendor).ClearContents
-    wsMain.Cells(r, colCategory).ClearContents
-    wsMain.Cells(r, colCategoryHierarchy).ClearContents
-    wsMain.Cells(r, colDimension3).ClearContents
-    wsMain.Cells(r, colDimension5).Value = "3000"
-    wsMain.Cells(r, colDimension7).Value = "3000"
-    wsMain.Cells(r, colItemGroup).Value = "3000"
+        ' Mix-specific BIS Item_Main values.
+        wsMain.Cells(r, colPmfProductType).Value = "BOM"
+        wsMain.Cells(r, colPrimaryVendor).ClearContents
+        wsMain.Cells(r, colCategory).ClearContents
+        wsMain.Cells(r, colCategoryHierarchy).ClearContents
+        wsMain.Cells(r, colDimension3).ClearContents
+        wsMain.Cells(r, colDimension5).Value = "3000"
+        wsMain.Cells(r, colDimension7).Value = "3000"
+        wsMain.Cells(r, colItemGroup).Value = "3000"
 
-ElseIf UCase$(Left$(rName, 3)) = "WIP" Then
+    ElseIf UCase$(Left$(rName, 3)) = "WIP" Then
 
-    costGroup = "IW"
+        costGroup = "IW"
 
-    If itemID <> "" Then
-        mixWipItems(itemID) = "WIP"
+        If itemID <> "" Then
+            mixWipItems(itemID) = "WIP"
+        End If
+
     End If
-
-End If
 
 ' Write the calculated Cost Group back to Item_Main.
 wsMain.Cells(r, costGroupColumn).Value = costGroup
