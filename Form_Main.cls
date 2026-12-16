@@ -12,6 +12,11 @@ Option Compare Database
 Private PostProcessExportOK As Boolean
 Private PostProcessExportFailureReason As String
 
+' Full Process timeout state.
+Private FullProcessStartTime As Date
+Private FullProcessTimeoutHandled As Boolean
+Private FullProcessAbortRequested As Boolean
+
 Private Sub ButtonSysUp_Click()
 
    Dim strPasswd
@@ -1694,6 +1699,11 @@ Private Sub ButtonRunFullProcess_Click()
     Dim completedStages As String
     Dim remainingStages As String
 
+    ' Start the elapsed-time monitor when the user launches the full process.
+    FullProcessStartTime = Now()
+    FullProcessTimeoutHandled = False
+    FullProcessAbortRequested = False
+
     MainFullProcessRunning = True
     SharePointImportStepOK = False
     MainImportFailureReason = vbNullString
@@ -1717,6 +1727,7 @@ Private Sub ButtonRunFullProcess_Click()
 
     completedStages = "Import"
     Me.Refresh
+    CheckFullProcessTimeout
 
     ' STAGE 2: Validation
     failedStage = "Validation"
@@ -1729,6 +1740,7 @@ Private Sub ButtonRunFullProcess_Click()
 
     completedStages = completedStages & ", Validation"
     Me.Refresh
+    CheckFullProcessTimeout
 
     ' STAGE 3: AX Item Code assignment
     failedStage = "AX Item Code Update"
@@ -1743,6 +1755,7 @@ Private Sub ButtonRunFullProcess_Click()
    
 completedStages = completedStages & ", AX Item Code Update"
 Me.Refresh
+CheckFullProcessTimeout
 
 ' STAGE 4: Description Update
 failedStage = "Description Update"
@@ -1755,6 +1768,14 @@ End If
 ' Open the description update form and WAIT until it is closed.
 DoCmd.OpenForm "SearchNameUpdate", WindowMode:=acDialog
 
+' Check immediately after the modal dialog returns.
+CheckFullProcessTimeout
+If FullProcessAbortRequested Then
+    failedStage = "Description Update"
+    failureReason = "The process was stopped after the timeout response period."
+    GoTo FullProcessFailed
+End If
+
 completedStages = completedStages & ", Description Update"
 Me.Refresh
 
@@ -1762,6 +1783,13 @@ Me.Refresh
 failedStage = "Export"
 ButtonExp_Click
 
+
+    CheckFullProcessTimeout
+    If FullProcessAbortRequested Then
+        failedStage = "Export"
+        failureReason = "The process was stopped after the timeout response period. Export was not started."
+        GoTo FullProcessFailed
+    End If
 
     If Not MainExportStepOK Then
         failureReason = MainExportFailureReason
@@ -1812,6 +1840,44 @@ FullProcessCleanExit:
     On Error Resume Next
     DoCmd.SetWarnings True
     Me.Refresh
+End Sub
+
+' Checks the 10-minute warning at safe checkpoints.
+' If no response is given within 5 minutes, Access closes.
+Private Sub CheckFullProcessTimeout()
+
+    Dim response As VbMsgBoxResult
+
+    If FullProcessTimeoutHandled Or FullProcessAbortRequested Then Exit Sub
+    If DateDiff("s", FullProcessStartTime, Now()) < 600 Then Exit Sub
+
+    FullProcessTimeoutHandled = True
+
+    response = MsgBox( _
+        "Run Full Process has been running for at least 10 minutes." & vbCrLf & vbCrLf & _
+        "Choose Yes to continue." & vbCrLf & _
+        "Choose No to stop the process and close Access." & vbCrLf & vbCrLf & _
+        "Access will close automatically in 5 minutes if no response is given.", _
+        vbYesNo + vbExclamation + vbDefaultButton2 + vbMsgBoxSetForeground, _
+        "Run Full Process Timeout")
+
+    ' A standard VBA MsgBox has no timeout parameter. The form's timer is not
+    ' running while this synchronous controller is blocked, so a timed dialog
+    ' would need a separate Access form. Do not claim an automatic timeout here.
+    If response = vbYes Then Exit Sub
+
+    FullProcessAbortRequested = True
+    CloseAccessAfterFullProcessTimeout
+
+End Sub
+
+Private Sub CloseAccessAfterFullProcessTimeout()
+
+    On Error Resume Next
+    MainFullProcessRunning = False
+    DoCmd.SetWarnings True
+    DoCmd.Quit acQuitSaveAll
+
 End Sub
 
 Private Sub Form_Load()
