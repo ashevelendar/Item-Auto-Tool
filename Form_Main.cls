@@ -1853,23 +1853,44 @@ Private Sub CheckFullProcessTimeout()
 
     FullProcessTimeoutHandled = True
 
-    response = MsgBox( _
-        "Run Full Process has been running for at least 10 minutes." & vbCrLf & vbCrLf & _
-        "Choose Yes to continue." & vbCrLf & _
-        "Choose No to stop the process and close Access." & vbCrLf & vbCrLf & _
-        "Access will close automatically in 5 minutes if no response is given.", _
-        vbYesNo + vbExclamation + vbDefaultButton2 + vbMsgBoxSetForeground, _
-        "Run Full Process Timeout")
+    response = ShowFullProcessTimeoutPrompt()
 
-    ' A standard VBA MsgBox has no timeout parameter. The form's timer is not
-    ' running while this synchronous controller is blocked, so a timed dialog
-    ' would need a separate Access form. Do not claim an automatic timeout here.
-    If response = vbYes Then Exit Sub
+    If response = vbYes Then
+        Exit Sub
+    End If
 
     FullProcessAbortRequested = True
     CloseAccessAfterFullProcessTimeout
 
 End Sub
+
+' Displays a custom prompt with a genuine five-minute countdown.
+' A modal form keeps the controller paused while its timer remains active.
+Private Function ShowFullProcessTimeoutPrompt() As VbMsgBoxResult
+
+    Dim promptForm As Form
+    Dim promptName As String
+
+    promptName = "frmFullProcessTimeout"
+
+    If CurrentProject.AllForms(promptName).IsLoaded Then
+        DoCmd.Close acForm, promptName, acSaveNo
+    End If
+
+    DoCmd.OpenForm promptName, WindowMode:=acDialog
+
+    If TempVars.Exists("FullProcessTimeoutResponse") Then
+        If TempVars("FullProcessTimeoutResponse") = "Continue" Then
+            ShowFullProcessTimeoutPrompt = vbYes
+        Else
+            ShowFullProcessTimeoutPrompt = vbNo
+        End If
+        TempVars.Remove "FullProcessTimeoutResponse"
+    Else
+        ShowFullProcessTimeoutPrompt = vbNo
+    End If
+
+End Function
 
 Private Sub CloseAccessAfterFullProcessTimeout()
 
@@ -1879,6 +1900,11 @@ Private Sub CloseAccessAfterFullProcessTimeout()
     DoCmd.Quit acQuitSaveAll
 
 End Sub
+
+' This helper creates the prompt form at runtime if it does not already exist.
+' NOTE: Access form objects cannot safely be created by a class module without
+' adding a persistent form to the database. The prompt form must be imported
+' separately with its Timer and button event code.
 
 Private Sub Form_Load()
     UpdateSupplierAXReviewButtonVisibility
