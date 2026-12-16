@@ -1844,68 +1844,6 @@ End Sub
 
 ' Checks the 10-minute warning at safe checkpoints.
 ' If no response is given within 5 minutes, Access closes.
-Private Sub CheckFullProcessTimeout()
-
-    Dim response As VbMsgBoxResult
-
-    If FullProcessTimeoutHandled Or FullProcessAbortRequested Then Exit Sub
-    If DateDiff("s", FullProcessStartTime, Now()) < 600 Then Exit Sub
-
-    FullProcessTimeoutHandled = True
-
-    response = ShowFullProcessTimeoutPrompt()
-
-    If response = vbYes Then
-        Exit Sub
-    End If
-
-    FullProcessAbortRequested = True
-    CloseAccessAfterFullProcessTimeout
-
-End Sub
-
-' Displays a custom prompt with a genuine five-minute countdown.
-' A modal form keeps the controller paused while its timer remains active.
-Private Function ShowFullProcessTimeoutPrompt() As VbMsgBoxResult
-
-    Dim promptForm As Form
-    Dim promptName As String
-
-    promptName = "frmFullProcessTimeout"
-
-    If CurrentProject.AllForms(promptName).IsLoaded Then
-        DoCmd.Close acForm, promptName, acSaveNo
-    End If
-
-    DoCmd.OpenForm promptName, WindowMode:=acDialog
-
-    If TempVars.Exists("FullProcessTimeoutResponse") Then
-        If TempVars("FullProcessTimeoutResponse") = "Continue" Then
-            ShowFullProcessTimeoutPrompt = vbYes
-        Else
-            ShowFullProcessTimeoutPrompt = vbNo
-        End If
-        TempVars.Remove "FullProcessTimeoutResponse"
-    Else
-        ShowFullProcessTimeoutPrompt = vbNo
-    End If
-
-End Function
-
-Private Sub CloseAccessAfterFullProcessTimeout()
-
-    On Error Resume Next
-    MainFullProcessRunning = False
-    DoCmd.SetWarnings True
-    DoCmd.Quit acQuitSaveAll
-
-End Sub
-
-' This helper creates the prompt form at runtime if it does not already exist.
-' NOTE: Access form objects cannot safely be created by a class module without
-' adding a persistent form to the database. The prompt form must be imported
-' separately with its Timer and button event code.
-
 Private Sub Form_Load()
     UpdateSupplierAXReviewButtonVisibility
     UpdateFinishedGoodButtonVisibility
