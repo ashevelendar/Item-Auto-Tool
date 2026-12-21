@@ -816,7 +816,7 @@ Dim orderRow As Long
 Dim newRow As Long
 Dim checkRow As Long
 Dim targetWarehouse As String
-Dim matchingBmrRow As Boolean
+Dim matchingTargetRow As Boolean
 Dim itemID As String
 Dim costGroup As String
 Dim defaultSite As String
@@ -1138,7 +1138,7 @@ For orderRow = 2 To lastOrderRow
 
     If doCopy Then
 
-        matchingBmrRow = False
+        matchingTargetRow = False
 
         For checkRow = 2 To wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row
             If StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 1).value)), defaultSite, vbTextCompare) = 0 _
@@ -1146,12 +1146,12 @@ For orderRow = 2 To lastOrderRow
                And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 3).value)), itemID, vbTextCompare) = 0 _
                And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 4).value)), "BMR", vbTextCompare) = 0 _
                And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 5).value)), targetWarehouse, vbTextCompare) = 0 Then
-                matchingBmrRow = True
+                matchingTargetRow = True
                 Exit For
             End If
         Next checkRow
 
-        If Not matchingBmrRow Then
+        If Not matchingTargetRow Then
             newRow = wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row + 1
 
             wsOrder.Rows(orderRow).Copy
@@ -1192,7 +1192,7 @@ For orderRow = 2 To lastOrderRow
            costGroup = "IW" Or costGroup = "FG" Or costGroup = "AL" Or _
            costGroup = "SL" Then
 
-            matchingBmrRow = False
+            matchingTargetRow = False
 
             For checkRow = 2 To wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row
                 If StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 1).value)), defaultSite, vbTextCompare) = 0 _
@@ -1200,12 +1200,12 @@ For orderRow = 2 To lastOrderRow
                    And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 3).value)), itemID, vbTextCompare) = 0 _
                    And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 4).value)), "BAG", vbTextCompare) = 0 _
                    And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 5).value)), "WHAG", vbTextCompare) = 0 Then
-                    matchingBmrRow = True
+                    matchingTargetRow = True
                     Exit For
                 End If
             Next checkRow
 
-            If Not matchingBmrRow Then
+            If Not matchingTargetRow Then
                 newRow = wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row + 1
 
                 wsOrder.Rows(orderRow).Copy
