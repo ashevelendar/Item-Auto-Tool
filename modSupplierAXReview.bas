@@ -1,4 +1,3 @@
-Attribute VB_Name = "modSupplierAXReview"
 Option Compare Database
 Option Explicit
 
