@@ -1,21 +1,7 @@
-VERSION 1.0 CLASS
-BEGIN
-  MultiUse = -1  'True
-END
-Attribute VB_Name = "Form_Main"
-Attribute VB_GlobalNameSpace = False
-Attribute VB_Creatable = True
-Attribute VB_PredeclaredId = True
-Attribute VB_Exposed = False
 Option Compare Database
 
 Private PostProcessExportOK As Boolean
 Private PostProcessExportFailureReason As String
-
-' Full Process timeout state.
-Private FullProcessStartTime As Date
-Private FullProcessTimeoutHandled As Boolean
-Private FullProcessAbortRequested As Boolean
 
 Private Sub ButtonSysUp_Click()
 
@@ -1699,11 +1685,6 @@ Private Sub ButtonRunFullProcess_Click()
     Dim completedStages As String
     Dim remainingStages As String
 
-    ' Start the elapsed-time monitor when the user launches the full process.
-    FullProcessStartTime = Now()
-    FullProcessTimeoutHandled = False
-    FullProcessAbortRequested = False
-
     MainFullProcessRunning = True
     SharePointImportStepOK = False
     MainImportFailureReason = vbNullString
@@ -1727,7 +1708,6 @@ Private Sub ButtonRunFullProcess_Click()
 
     completedStages = "Import"
     Me.Refresh
-    CheckFullProcessTimeout
 
     ' STAGE 2: Validation
     failedStage = "Validation"
@@ -1740,7 +1720,6 @@ Private Sub ButtonRunFullProcess_Click()
 
     completedStages = completedStages & ", Validation"
     Me.Refresh
-    CheckFullProcessTimeout
 
     ' STAGE 3: AX Item Code assignment
     failedStage = "AX Item Code Update"
@@ -1755,7 +1734,6 @@ Private Sub ButtonRunFullProcess_Click()
    
 completedStages = completedStages & ", AX Item Code Update"
 Me.Refresh
-CheckFullProcessTimeout
 
 ' STAGE 4: Description Update
 failedStage = "Description Update"
@@ -1768,14 +1746,6 @@ End If
 ' Open the description update form and WAIT until it is closed.
 DoCmd.OpenForm "SearchNameUpdate", WindowMode:=acDialog
 
-' Check immediately after the modal dialog returns.
-CheckFullProcessTimeout
-If FullProcessAbortRequested Then
-    failedStage = "Description Update"
-    failureReason = "The process was stopped after the timeout response period."
-    GoTo FullProcessFailed
-End If
-
 completedStages = completedStages & ", Description Update"
 Me.Refresh
 
@@ -1783,13 +1753,6 @@ Me.Refresh
 failedStage = "Export"
 ButtonExp_Click
 
-
-    CheckFullProcessTimeout
-    If FullProcessAbortRequested Then
-        failedStage = "Export"
-        failureReason = "The process was stopped after the timeout response period. Export was not started."
-        GoTo FullProcessFailed
-    End If
 
     If Not MainExportStepOK Then
         failureReason = MainExportFailureReason
@@ -1842,8 +1805,6 @@ FullProcessCleanExit:
     Me.Refresh
 End Sub
 
-' Checks the 10-minute warning at safe checkpoints.
-' If no response is given within 5 minutes, Access closes.
 Private Sub Form_Load()
     UpdateSupplierAXReviewButtonVisibility
     UpdateFinishedGoodButtonVisibility
