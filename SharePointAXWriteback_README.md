@@ -32,7 +32,7 @@ No extra Access form is required. The worker runs in its own hidden Access insta
 3. Apply the updated `ButtonUpAxId_Click` procedure from `Form_Main.cls` to the existing Main form module. Do not import the exported `Form_Main.cls` as a separate ordinary class module. The required integration is:
    - Clear `SPAX_LastQueueMessage` at the start of the click procedure.
    - Declare `sharePointWritebackStarted As Boolean`.
-   - After the existing `LastItemUpdate` update succeeds, call `sharePointWritebackStarted = SPAX_QueueAndLaunch()`.
+   - In the **new-item branch only**, after `NewAXItemCodeCheck` has passed and the `LastItemUpdate` update succeeds, call `sharePointWritebackStarted = SPAX_QueueAndLaunch()`. Do not add this to the earlier Item Release branch, which exits before new codes are assigned.
    - Include `SPAX_LastQueueMessage` in the completion message.
 4. Compile the VBA project (**Debug > Compile**).
 5. Test with a small validated batch before using it for a normal production batch.
