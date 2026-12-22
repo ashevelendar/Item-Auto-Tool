@@ -44,9 +44,10 @@ The queue table `tblSharePointAXUpdateQueue` is created automatically on the fir
 Run these public procedures from the Immediate Window (Ctrl+G) or assign them to buttons if useful:
 
 - `SPAX_ShowQueueStatus`: shows counts for Pending, Processing, Completed, Skipped and Failed.
-- `SPAX_RetryPendingWritebacks`: launches workers for batches with Pending or Processing rows. Processing rows are reset to Pending by the worker, which allows recovery after an interrupted run.
+- `SPAX_RetryPendingWritebacks`: launches workers for batches that still contain Pending rows.
+- `SPAX_ResetInterruptedWritebacks`: after confirming that no worker is running, asks for confirmation, resets rows left in Processing to Pending, and relaunches them. Do not use this while a worker may still be running.
 
-The queue table contains the item-level outcome and error text. It is retained as a local audit log; it is not automatically cleared.
+The queue table contains the item-level outcome, worker claim and error text. It is retained as a local audit log; it is not automatically cleared. A worker claims a batch before processing so a second worker cannot claim the same pending rows.
 
 ## Operational requirements and limitations
 
