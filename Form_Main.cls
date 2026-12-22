@@ -1237,6 +1237,62 @@ For orderRow = 2 To lastOrderRow
 
 Next orderRow
 
+' DEFAULT / BMR / blank -> DEFAULT / BAG / blank REVERSE CHECK
+' ============================================================
+' If a DEFAULT BMR row exists but its matching DEFAULT BAG row
+' does not, copy the BMR row and restore the BAG site value.
+' Existing rows are preserved, and matching BAG rows are not duplicated.
+wsError = "Item_OrderSettings DEFAULT BMR / BAG reverse generation"
+
+lastOrderRow = wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row
+
+For orderRow = 2 To lastOrderRow
+
+    defaultSite = Trim$(UCase$(CStr(wsOrder.Cells(orderRow, 1).value)))
+    itemID = Trim$(CStr(wsOrder.Cells(orderRow, 3).value))
+    orderSiteId = Trim$(UCase$(CStr(wsOrder.Cells(orderRow, 4).value)))
+    locationId = Trim$(UCase$(CStr(wsOrder.Cells(orderRow, 5).value)))
+
+    If defaultSite = "DEFAULT" And orderSiteId = "BMR" And _
+       locationId = "" And costGroups.exists(itemID) Then
+
+        costGroup = UCase$(Trim$(CStr(costGroups(itemID))))
+
+        If costGroup = "RM" Or costGroup = "PK" Or costGroup = "MX" Or _
+           costGroup = "IW" Or costGroup = "FG" Or costGroup = "AL" Or _
+           costGroup = "SL" Then
+
+            matchingTargetRow = False
+
+            For checkRow = 2 To wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row
+                If StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 1).value)), "DEFAULT", vbTextCompare) = 0 _
+                   And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 2).value)), Trim$(CStr(wsOrder.Cells(orderRow, 2).value)), vbTextCompare) = 0 _
+                   And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 3).value)), itemID, vbTextCompare) = 0 _
+                   And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 4).value)), "BAG", vbTextCompare) = 0 _
+                   And StrComp(Trim$(CStr(wsOrder.Cells(checkRow, 5).value)), vbNullString, vbTextCompare) = 0 Then
+                    matchingTargetRow = True
+                    Exit For
+                End If
+            Next checkRow
+
+            If Not matchingTargetRow Then
+                newRow = wsOrder.Cells(wsOrder.Rows.Count, "A").End(-4162).Row + 1
+
+                wsOrder.Rows(orderRow).Copy
+                wsOrder.Rows(newRow).PasteSpecial -4104
+                xlApp.CutCopyMode = False
+
+                wsOrder.Cells(newRow, 1).value = "DEFAULT"
+                wsOrder.Cells(newRow, 4).value = "BAG"
+                wsOrder.Cells(newRow, 5).value = vbNullString
+            End If
+
+        End If
+
+    End If
+
+Next orderRow
+
 ' FG / SL / AL + BAG -> ADD RR / WHRR AND F1 / WHF1 TO LOCATIONUPDATE
 ' ============================================================
 ' Add two rows per unique FG / SL / AL ItemId where that item has BAG in
