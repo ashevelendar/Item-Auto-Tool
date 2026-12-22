@@ -150,7 +150,7 @@ Public Sub SPAX_RetryPendingWritebacks()
 
     Set rs = db.OpenRecordset( _
         "SELECT DISTINCT [BatchID] FROM [" & SPAX_QUEUE_TABLE & "] " & _
-        "WHERE [Status]='Pending' ORDER BY [BatchID]", _
+        "WHERE [Status] In ('Pending','Processing') ORDER BY [BatchID]", _
         dbOpenSnapshot)
 
     Do While Not rs.EOF
