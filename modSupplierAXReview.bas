@@ -32,7 +32,7 @@ tempFormName = frm.Name
         .RecordSource = _
             "SELECT * FROM [SourceDocumentData] " & _
             "WHERE [ItemType] IN ('ING','PKG') " & _
-            "ORDER BY [Site], IIf(Nz([NewAXItemCode],'')<>'',[NewAXItemCode],[ExistingAXItemCode]), [AXSuppACNum];"
+            "ORDER BY [Site], Val(IIf(Nz([NewAXItemCode],'')<>'',[NewAXItemCode],[ExistingAXItemCode])), [AXSuppACNum];"
         .DefaultView = 1                 ' Continuous Forms
         .Section(acHeader).Height = 600
         .Section(acDetail).Height = 420
