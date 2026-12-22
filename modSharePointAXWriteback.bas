@@ -154,7 +154,7 @@ Public Sub SPAX_RetryPendingWritebacks()
 
     Set rs = db.OpenRecordset( _
         "SELECT DISTINCT [BatchID] FROM [" & SPAX_QUEUE_TABLE & "] " & _
-        "WHERE [Status] In ('Pending','Processing') ORDER BY [BatchID]", _
+        "WHERE [Status]='Pending' ORDER BY [BatchID]", _
         dbOpenSnapshot)
 
     Do While Not rs.EOF
@@ -180,6 +180,48 @@ Public Sub SPAX_RetryPendingWritebacks()
 
 ErrorHandler:
     MsgBox "Could not restart pending SharePoint updates." & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbExclamation, "SharePoint AX Write-back"
+End Sub
+
+' Use only after confirming that no background worker is still running.
+' This recovers queue entries left Processing by an interrupted Access instance.
+Public Sub SPAX_ResetInterruptedWritebacks()
+    On Error GoTo ErrorHandler
+
+    Dim db As DAO.Database
+    Dim processingCount As Long
+
+    Set db = CurrentDb
+    SPAX_EnsureQueueTable db
+    processingCount = DCount("*", SPAX_QUEUE_TABLE, "[Status]='Processing'")
+
+    If processingCount = 0 Then
+        MsgBox "There are no interrupted Processing rows to reset.", vbInformation, "SharePoint AX Write-back"
+        Set db = Nothing
+        Exit Sub
+    End If
+
+    If MsgBox(CStr(processingCount) & " queue row(s) are currently marked Processing." & vbCrLf & vbCrLf & _
+              "Only continue if you have confirmed that the background worker is no longer running." & vbCrLf & _
+              "These rows will be returned to Pending and relaunched.", _
+              vbYesNo + vbExclamation, "Recover Interrupted SharePoint Updates") <> vbYes Then
+        Set db = Nothing
+        Exit Sub
+    End If
+
+    db.Execute _
+        "UPDATE [" & SPAX_QUEUE_TABLE & "] " & _
+        "SET [Status]='Pending', [WorkerID]=Null, [CompletedAt]=Null " & _
+        "WHERE [Status]='Processing'", _
+        dbFailOnError
+
+    Set db = Nothing
+    SPAX_RetryPendingWritebacks()
+    Exit Sub
+
+ErrorHandler:
+    MsgBox "Could not reset interrupted SharePoint updates." & vbCrLf & _
            "Error " & Err.Number & ": " & Err.Description, _
            vbExclamation, "SharePoint AX Write-back"
 End Sub
@@ -220,20 +262,25 @@ Public Sub SPAX_RunBackgroundWorker(ByVal batchID As String)
     Dim sourceType As String
     Dim sys21Code As String
     Dim axCode As String
+    Dim workerID As String
 
     Set db = CurrentDb
     SPAX_EnsureQueueTable db
 
-    ' Recover entries left Processing by an interrupted run of this batch.
+    ' Claim this batch atomically. A second worker cannot claim rows already
+    ' marked Processing, preventing duplicate workers from writing the same items.
+    workerID = SPAX_NewBatchID()
     db.Execute _
-        "UPDATE [" & SPAX_QUEUE_TABLE & "] SET [Status]='Pending', [CompletedAt]=Null " & _
-        "WHERE [BatchID]=" & SPAX_SQLText(batchID) & " AND [Status]='Processing'", _
+        "UPDATE [" & SPAX_QUEUE_TABLE & "] " & _
+        "SET [Status]='Processing', [WorkerID]=" & SPAX_SQLText(workerID) & ", [CompletedAt]=Null " & _
+        "WHERE [BatchID]=" & SPAX_SQLText(batchID) & " AND [Status]='Pending'", _
         dbFailOnError
 
     Set rs = db.OpenRecordset( _
         "SELECT [QueueID], [SourceType], [Sys21ItemCode], [AXItemCode] " & _
         "FROM [" & SPAX_QUEUE_TABLE & "] " & _
-        "WHERE [BatchID]=" & SPAX_SQLText(batchID) & " AND [Status]='Pending' " & _
+        "WHERE [BatchID]=" & SPAX_SQLText(batchID) & " AND [Status]='Processing' " & _
+        "AND [WorkerID]=" & SPAX_SQLText(workerID) & " " & _
         "ORDER BY [QueueID]", _
         dbOpenSnapshot)
 
@@ -432,6 +479,7 @@ Private Sub SPAX_EnsureQueueTable(ByVal db As DAO.Database)
     tdf.Fields.Append tdf.CreateField("Sys21ItemCode", dbText, 255)
     tdf.Fields.Append tdf.CreateField("AXItemCode", dbText, 50)
     tdf.Fields.Append tdf.CreateField("Status", dbText, 20)
+    tdf.Fields.Append tdf.CreateField("WorkerID", dbText, 50)
     tdf.Fields.Append tdf.CreateField("ErrorMessage", dbMemo)
     tdf.Fields.Append tdf.CreateField("CreatedAt", dbDate)
     tdf.Fields.Append tdf.CreateField("CompletedAt", dbDate)
