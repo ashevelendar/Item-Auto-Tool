@@ -87,7 +87,11 @@ Public Function SPAX_QueueAndLaunch() As Boolean
         rsQueue.Fields("Sys21ItemCode").Value = sys21Code
         rsQueue.Fields("AXItemCode").Value = axCode
         rsQueue.Fields("Status").Value = statusText
-        rsQueue.Fields("ErrorMessage").Value = errorText
+        If Len(errorText) > 0 Then
+            rsQueue.Fields("ErrorMessage").Value = errorText
+        Else
+            rsQueue.Fields("ErrorMessage").Value = Null
+        End If
         rsQueue.Fields("CreatedAt").Value = Now()
         If statusText = "Failed" Then
             rsQueue.Fields("CompletedAt").Value = Now()
