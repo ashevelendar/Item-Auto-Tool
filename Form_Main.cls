@@ -310,6 +310,7 @@ Private Sub ButtonUpAxId_Click()
     On Error GoTo AXUpdateError
     MainAXUpdateStepOK = False
     MainAXUpdateFailureReason = vbNullString
+    SPAX_LastQueueMessage = vbNullString
 
     If Me.LstVal < Me.LstImp Then
         MainAXUpdateFailureReason = "Validation has not been completed for the current import."
@@ -340,6 +341,7 @@ Private Sub ButtonUpAxId_Click()
     Dim itemCount As Long
     Dim suggestedCode As String
     Dim availabilityReason As String
+    Dim sharePointWritebackStarted As Boolean
 
     Set db = CurrentDb
     itemCount = DCount("*", "NewAXItems")
@@ -416,11 +418,23 @@ Private Sub ButtonUpAxId_Click()
     DoCmd.RunSQL "UPDATE SysInfo Set LastItemUpdate = Now()"
     DoCmd.SetWarnings True
 
+    ' Queue the newly assigned codes for background write-back to SharePoint.
+    ' The worker skips any SharePoint row that already has an AX Item Code.
+    sharePointWritebackStarted = SPAX_QueueAndLaunch()
+
     ' Deliberately do not open AXItemCheck automatically.
     ' DoCmd.OpenForm "AXItemCheck"
 
     MainAXUpdateStepOK = True
-    If Not MainFullProcessRunning Then MsgBox ("Update Complete")
+    If Not MainFullProcessRunning Then
+        If sharePointWritebackStarted Then
+            MsgBox "AX Item Codes assigned." & vbCrLf & vbCrLf & _
+                   SPAX_LastQueueMessage, vbInformation, "AX Item Code Update"
+        Else
+            MsgBox "AX Item Codes assigned, but the SharePoint write-back was not started." & vbCrLf & vbCrLf & _
+                   SPAX_LastQueueMessage, vbExclamation, "AX Item Code Update"
+        End If
+    End If
     Forms!main.Refresh
     Exit Sub
 
@@ -1752,7 +1766,10 @@ ButtonExp_Click
 "2. Validation" & vbCrLf & _
 "3. AX Item Code Update" & vbCrLf & _
 "4. Description Update" & vbCrLf & _
-"5. Export" & _
+"5. Export" & vbCrLf & vbCrLf & _
+           IIf(Len(SPAX_LastQueueMessage) > 0, _
+               "SharePoint AX write-back: " & SPAX_LastQueueMessage, _
+               "No SharePoint AX write-back was required for this batch.") & _
            IIf(AutoAddedAXItemGroupCount > 0, vbCrLf & vbCrLf & _
                AutoAddedAXItemGroupCount & " new AX Item Group translation(s) were added automatically.", vbNullString), _
            vbInformation, "Run Full Process"
