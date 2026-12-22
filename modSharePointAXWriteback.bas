@@ -532,53 +532,53 @@ Private Function SPAX_StartWorker(ByVal batchID As String) As Boolean
     Dim scriptText As String
     Dim commandText As String
 
-    scriptPath = Environ$("TEMP") & "\\SPAX_Worker_" & Replace(batchID, "-", "_") & ".vbs"
-    logPath = Environ$("TEMP") & "\\SPAX_Worker_" & Replace(batchID, "-", "_") & ".log"
+    scriptPath = Environ$("TEMP") & "\SPAX_Worker_" & Replace(batchID, "-", "_") & ".vbs"
+    logPath = Environ$("TEMP") & "\SPAX_Worker_" & Replace(batchID, "-", "_") & ".log"
 
-    ' The worker writes a persistent log so startup failures are diagnosable.
-    ' The script deletes itself, but deliberately leaves the log behind.
-    scriptText = "Option Explicit" & vbCrLf & _
-                 "Dim app, dbPath, batchId, fso, logFile, logPath" & vbCrLf & _
-                 "Set fso = CreateObject(""Scripting.FileSystemObject"")" & vbCrLf & _
-                 "logPath = WScript.Arguments(2)" & vbCrLf & _
-                 "Set logFile = fso.CreateTextFile(logPath, True, True)" & vbCrLf & _
-                 "Sub LogLine(msg)" & vbCrLf & _
-                 "  logFile.WriteLine Now & "" | "" & msg" & vbCrLf & _
-                 "                 "End Sub" & vbCrLf & _
-                 "On Error Resume Next" & vbCrLf & _
-                 "dbPath = WScript.Arguments(0)" & vbCrLf & _
-                 "batchId = WScript.Arguments(1)" & vbCrLf & _
-                 "LogLine ""Worker script started.""" & vbCrLf & _
-                 "Set app = CreateObject(""Access.Application"")" & vbCrLf & _
-                 "If Err.Number <> 0 Then" & vbCrLf & _
-                 "  LogLine ""CreateObject failed: "" & Err.Number & "" - "" & Err.Description" & vbCrLf & _
-                 "  WScript.Quit 10" & vbCrLf & _
-                 "End If" & vbCrLf & _
-                 "LogLine ""Access.Application created.""" & vbCrLf & _
-                 "app.Visible = False" & vbCrLf & _
-                 "If Err.Number <> 0 Then LogLine ""Set Visible failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear" & vbCrLf & _
-                 "app.OpenCurrentDatabase dbPath, False" & vbCrLf & _
-                 "If Err.Number <> 0 Then" & vbCrLf & _
-                 "  LogLine ""OpenCurrentDatabase failed: "" & Err.Number & "" - "" & Err.Description" & vbCrLf & _
-                 "  app.Quit" & vbCrLf & _
-                 "  WScript.Quit 11" & vbCrLf & _
-                 "End If" & vbCrLf & _
-                 "LogLine ""Database opened: "" & dbPath" & vbCrLf & _
-                 "Err.Clear" & vbCrLf & _
-                 "app.Run ""SPAX_RunBackgroundWorker"", batchId" & vbCrLf & _
-                 "If Err.Number <> 0 Then" & vbCrLf & _
-                 "  LogLine ""app.Run failed: "" & Err.Number & "" - "" & Err.Description" & vbCrLf & _
-                 "Else" & vbCrLf & _
-                 "  LogLine ""Worker procedure returned without an Automation error.""" & vbCrLf & _
-                 "End If" & vbCrLf & _
-                 "Err.Clear" & vbCrLf & _
-                 "app.CloseCurrentDatabase" & vbCrLf & _
-                 "If Err.Number <> 0 Then LogLine ""CloseCurrentDatabase failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear" & vbCrLf & _
-                 "app.Quit" & vbCrLf & _
-                 "If Err.Number <> 0 Then LogLine ""Access.Quit failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear" & vbCrLf & _
-                 "LogLine ""Worker script finished.""" & vbCrLf & _
-                 "logFile.Close" & vbCrLf & _
-                 "fso.DeleteFile WScript.ScriptFullName, True" & vbCrLf
+    ' Build the VBScript one line at a time to avoid VBA line-continuation limits.
+    scriptText = vbNullString
+    SPAX_AppendScriptLine scriptText, "Option Explicit"
+    SPAX_AppendScriptLine scriptText, "Dim app, dbPath, batchId, fso, logFile, logPath"
+    SPAX_AppendScriptLine scriptText, "Set fso = CreateObject(""Scripting.FileSystemObject"")"
+    SPAX_AppendScriptLine scriptText, "logPath = WScript.Arguments(2)"
+    SPAX_AppendScriptLine scriptText, "Set logFile = fso.CreateTextFile(logPath, True, True)"
+    SPAX_AppendScriptLine scriptText, "Sub LogLine(msg)"
+    SPAX_AppendScriptLine scriptText, "  logFile.WriteLine Now & "" | "" & msg"
+    SPAX_AppendScriptLine scriptText, "End Sub"
+    SPAX_AppendScriptLine scriptText, "On Error Resume Next"
+    SPAX_AppendScriptLine scriptText, "dbPath = WScript.Arguments(0)"
+    SPAX_AppendScriptLine scriptText, "batchId = WScript.Arguments(1)"
+    SPAX_AppendScriptLine scriptText, "LogLine ""Worker script started."""
+    SPAX_AppendScriptLine scriptText, "Set app = CreateObject(""Access.Application"")"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then"
+    SPAX_AppendScriptLine scriptText, "  LogLine ""CreateObject failed: "" & Err.Number & "" - "" & Err.Description"
+    SPAX_AppendScriptLine scriptText, "  WScript.Quit 10"
+    SPAX_AppendScriptLine scriptText, "End If"
+    SPAX_AppendScriptLine scriptText, "LogLine ""Access.Application created."""
+    SPAX_AppendScriptLine scriptText, "app.Visible = False"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then LogLine ""Set Visible failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear"
+    SPAX_AppendScriptLine scriptText, "app.OpenCurrentDatabase dbPath, False"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then"
+    SPAX_AppendScriptLine scriptText, "  LogLine ""OpenCurrentDatabase failed: "" & Err.Number & "" - "" & Err.Description"
+    SPAX_AppendScriptLine scriptText, "  app.Quit"
+    SPAX_AppendScriptLine scriptText, "  WScript.Quit 11"
+    SPAX_AppendScriptLine scriptText, "End If"
+    SPAX_AppendScriptLine scriptText, "LogLine ""Database opened: "" & dbPath"
+    SPAX_AppendScriptLine scriptText, "Err.Clear"
+    SPAX_AppendScriptLine scriptText, "app.Run ""SPAX_RunBackgroundWorker"", batchId"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then"
+    SPAX_AppendScriptLine scriptText, "  LogLine ""app.Run failed: "" & Err.Number & "" - "" & Err.Description"
+    SPAX_AppendScriptLine scriptText, "Else"
+    SPAX_AppendScriptLine scriptText, "  LogLine ""Worker procedure returned without an Automation error."""
+    SPAX_AppendScriptLine scriptText, "End If"
+    SPAX_AppendScriptLine scriptText, "Err.Clear"
+    SPAX_AppendScriptLine scriptText, "app.CloseCurrentDatabase"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then LogLine ""CloseCurrentDatabase failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear"
+    SPAX_AppendScriptLine scriptText, "app.Quit"
+    SPAX_AppendScriptLine scriptText, "If Err.Number <> 0 Then LogLine ""Access.Quit failed: "" & Err.Number & "" - "" & Err.Description : Err.Clear"
+    SPAX_AppendScriptLine scriptText, "LogLine ""Worker script finished."""
+    SPAX_AppendScriptLine scriptText, "logFile.Close"
+    SPAX_AppendScriptLine scriptText, "fso.DeleteFile WScript.ScriptFullName, True"
 
     Set fso = CreateObject("Scripting.FileSystemObject")
     Set textFile = fso.CreateTextFile(scriptPath, True, False)
@@ -586,9 +586,7 @@ Private Function SPAX_StartWorker(ByVal batchID As String) As Boolean
     textFile.Close
     Set textFile = Nothing
 
-    commandText = "wscript.exe //B //NoLogo " & SPAX_Quoted(scriptPath) & " " & _
-                  SPAX_Quoted(CurrentProject.FullName) & " " & SPAX_Quoted(batchID) & " " & _
-                  SPAX_Quoted(logPath)
+    commandText = "wscript.exe //B //NoLogo " & SPAX_Quoted(scriptPath) & " " & SPAX_Quoted(CurrentProject.FullName) & " " & SPAX_Quoted(batchID) & " " & SPAX_Quoted(logPath)
 
     Set shell = CreateObject("WScript.Shell")
     shell.Run commandText, 0, False
@@ -607,6 +605,10 @@ LaunchError:
     SPAX_StartWorker = False
     Resume CleanExit
 End Function
+
+Private Sub SPAX_AppendScriptLine(ByRef scriptText As String, ByVal lineText As String)
+    scriptText = scriptText & lineText & vbCrLf
+End Sub
 
 Private Function SPAX_Quoted(ByVal valueText As String) As String
     SPAX_Quoted = Chr$(34) & valueText & Chr$(34)
