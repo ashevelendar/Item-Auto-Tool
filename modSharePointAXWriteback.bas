@@ -89,7 +89,11 @@ Public Function SPAX_QueueAndLaunch() As Boolean
         rsQueue.Fields("Status").Value = statusText
         rsQueue.Fields("ErrorMessage").Value = errorText
         rsQueue.Fields("CreatedAt").Value = Now()
-        rsQueue.Fields("CompletedAt").Value = IIf(statusText = "Failed", Now(), Null)
+        If statusText = "Failed" Then
+            rsQueue.Fields("CompletedAt").Value = Now()
+        Else
+            rsQueue.Fields("CompletedAt").Value = Null
+        End If
         rsQueue.Update
 
         queuedCount = queuedCount + 1
@@ -408,6 +412,7 @@ Private Sub SPAX_EnsureQueueTable(ByVal db As DAO.Database)
     Dim idx As DAO.Index
 
     On Error Resume Next
+    Err.Clear
     Set tdf = db.TableDefs(SPAX_QUEUE_TABLE)
     If Err.Number = 0 Then
         Set tdf = Nothing
