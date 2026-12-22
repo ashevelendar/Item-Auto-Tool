@@ -462,6 +462,11 @@ Private Sub SPAX_EnsureQueueTable(ByVal db As DAO.Database)
     Err.Clear
     Set tdf = db.TableDefs(SPAX_QUEUE_TABLE)
     If Err.Number = 0 Then
+        On Error GoTo CreateError
+        If Not SPAX_HasField(tdf, "WorkerID") Then
+            tdf.Fields.Append tdf.CreateField("WorkerID", dbText, 50)
+            tdf.Fields.Refresh
+        End If
         Set tdf = Nothing
         Exit Sub
     End If
@@ -500,6 +505,17 @@ Private Sub SPAX_EnsureQueueTable(ByVal db As DAO.Database)
 CreateError:
     Err.Raise Err.Number, "SPAX_EnsureQueueTable", Err.Description
 End Sub
+
+Private Function SPAX_HasField(ByVal tdf As DAO.TableDef, ByVal fieldName As String) As Boolean
+    Dim fld As DAO.Field
+
+    For Each fld In tdf.Fields
+        If StrComp(fld.Name, fieldName, vbTextCompare) = 0 Then
+            SPAX_HasField = True
+            Exit Function
+        End If
+    Next fld
+End Function
 
 Private Function SPAX_StartWorker(ByVal batchID As String) As Boolean
     On Error GoTo LaunchError
