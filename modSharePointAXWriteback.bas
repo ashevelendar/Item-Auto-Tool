@@ -544,8 +544,7 @@ Private Function SPAX_StartWorker(ByVal batchID As String) As Boolean
                  "Set logFile = fso.CreateTextFile(logPath, True, True)" & vbCrLf & _
                  "Sub LogLine(msg)" & vbCrLf & _
                  "  logFile.WriteLine Now & "" | "" & msg" & vbCrLf & _
-                 "  logFile.Flush" & vbCrLf & _
-                 "End Sub" & vbCrLf & _
+                 "                 "End Sub" & vbCrLf & _
                  "On Error Resume Next" & vbCrLf & _
                  "dbPath = WScript.Arguments(0)" & vbCrLf & _
                  "batchId = WScript.Arguments(1)" & vbCrLf & _
