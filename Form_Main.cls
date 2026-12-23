@@ -3,6 +3,66 @@ Option Compare Database
 Private PostProcessExportOK As Boolean
 Private PostProcessExportFailureReason As String
 
+'Keep the Item-Prices costing version aligned with the current calendar year.
+'Only the quoted year immediately before AS X_VersionId is changed.
+Private Function EnsureCurrentCostingVersion() As Boolean
+
+    On Error GoTo ErrHandler
+
+    Dim qdf As DAO.QueryDef
+    Dim sqlText As String
+    Dim aliasPos As Long
+    Dim quoteEnd As Long
+    Dim quoteStart As Long
+    Dim existingYear As String
+    Dim currentYear As String
+
+    currentYear = CStr(Year(Date))
+    Set qdf = CurrentDb.QueryDefs("Item-Prices")
+    sqlText = qdf.SQL
+
+    aliasPos = InStr(1, sqlText, "AS X_VersionId", vbTextCompare)
+    If aliasPos = 0 Then
+        Err.Raise vbObjectError + 2101, "EnsureCurrentCostingVersion", _
+                  "The Item-Prices query does not contain the X_VersionId field."
+    End If
+
+    quoteEnd = InStrRev(sqlText, """", aliasPos, vbBinaryCompare)
+    If quoteEnd = 0 Then
+        Err.Raise vbObjectError + 2102, "EnsureCurrentCostingVersion", _
+                  "Could not find the closing quote for the X_VersionId value."
+    End If
+
+    quoteStart = InStrRev(sqlText, """", quoteEnd - 1, vbBinaryCompare)
+    If quoteStart = 0 Then
+        Err.Raise vbObjectError + 2103, "EnsureCurrentCostingVersion", _
+                  "Could not find the opening quote for the X_VersionId value."
+    End If
+
+    existingYear = Mid$(sqlText, quoteStart + 1, quoteEnd - quoteStart - 1)
+
+    If Not IsNumeric(existingYear) Or Len(existingYear) <> 4 Then
+        Err.Raise vbObjectError + 2104, "EnsureCurrentCostingVersion", _
+                  "The X_VersionId value is not a four-digit year."
+    End If
+
+    If existingYear <> currentYear Then
+        sqlText = Left$(sqlText, quoteStart) & currentYear & Mid$(sqlText, quoteEnd)
+        qdf.SQL = sqlText
+    End If
+
+    EnsureCurrentCostingVersion = True
+    Exit Function
+
+ErrHandler:
+    EnsureCurrentCostingVersion = False
+    MsgBox "The costing version could not be checked or updated." & vbCrLf & vbCrLf & _
+           Err.Description & vbCrLf & vbCrLf & _
+           "Import has been stopped to avoid using an outdated costing version.", _
+           vbCritical, "Costing Version Check"
+
+End Function
+
 Private Sub ButtonSysUp_Click()
 
    Dim strPasswd
@@ -40,9 +100,15 @@ MainImportFailureReason = vbNullString
 
 If DCount("*", "SourceDocumentTrim") = 0 Then
     MainImportFailureReason = "The company setup is missing (SourceDocumentTrim contains no rows)."
-MsgBox ("Missing Company")
+    MsgBox "Missing Company"
 
 Else
+
+    'Check/update the costing year before importing any data.
+    If Not EnsureCurrentCostingVersion() Then
+        MainImportFailureReason = "The Item-Prices costing version could not be checked or updated."
+        Exit Sub
+    End If
 
     RunSharePointFinishedGoodsImport
     UpdateSupplierAXReviewButtonVisibility
