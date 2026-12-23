@@ -56,221 +56,200 @@ End Sub
 'Validate imported data'
 Private Sub ButtonVal_Click()
 
-MainValidationStepOK = False
-
-If Me.LstImp < Me.LstVal Or DCount("*", "SourceDocumentData") = 0 Then
-
-MsgBox ("Import Data")
-
-Else
-
-If DCount("*", "CompanyPassFail") > 1 Then
-MsgBox ("Failed Company Validation")
-
-Else
-
-'Apply the agreed Item Group 3100 / Customer Group exception before validation.
-'Clear the invalid placeholder only for matching records, then continue validation.
-If DCount("*", "SourceDocumentData", "AXItemGroup = '3100' AND CustGroup = 'N/A - N/A - Not Applicable'") > 0 Then
-    CurrentDb.Execute "UPDATE SourceDocumentData SET CustGroup = Null WHERE AXItemGroup = '3100' AND CustGroup = 'N/A - N/A - Not Applicable'", dbFailOnError
-    MsgBox "Warning: Customer Group was cleared for Item Group 3100 because it was set to 'N/A - N/A - Not Applicable'. Validation will continue.", vbExclamation, "Customer Group Warning"
-End If
-
-If DCount("*", "AllPassFail", "ItemTypeVal = 'Fail'") > 0 Then
-MsgBox ("Failed Company Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "CompanyVal = 'Fail'") > 0 Then
-MsgBox ("Failed Company Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "SiteVal = 'Fail'") > 0 Then
-MsgBox ("Failed Site Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "ItemDescVal = 'Fail'") > 0 Then
-MsgBox ("Failed Item Description Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "ItemDescLenVal = 'Fail'") > 0 Then
-MsgBox ("Failed Item Description Length (>60 Char)")
-
-Else
-
-
-If DCount("*", "AllPassFail", "Sys21ItemCodeVal = 'Fail'") > 0 Then
-MsgBox ("Failed S21 Item Code Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "CategoryVal = 'Fail'") > 0 Then
-MsgBox ("Failed Category Heirachy Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "CustGrpVal = 'Fail'") > 0 Then
-MsgBox ("Failed Customer Group Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "S21ItemExistVal = 'Fail'") > 0 Then
-MsgBox ("Failed S21 Item Exist Validation")
-
-Else
-
-' Mixes are identified by their Sys21 code. Supplier/procurement-category failures
-' are intentionally ignored for those rows because export post-processing
-' removes the supplier and procurement category values for Mixes.
-If DCount("*", "AllPassFail", _
-    "SupplierVal = 'Fail' AND NOT (Sys21ItemCode Like 'MM[A-Z]###[A-Z][A-Z]')") > 0 Then
-MsgBox ("Failed AX Supplier Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "VatGrpVal = 'Fail'") > 0 Then
-MsgBox ("Failed VAT Group Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "WHSLocVal = 'Fail'") > 0 Then
-MsgBox ("Failed Warehouse Location Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "StockUoMVal = 'Fail'") > 0 Then
-MsgBox ("Failed Stock UOM Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "PurchUoMVal = 'Fail'") > 0 Then
-MsgBox ("Failed Purch UOM Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "AXItemCatVal = 'Fail'") > 0 Then
-MsgBox ("Failed Item Category Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "AXItemGroupVal = 'Fail'") > 0 Then
-MsgBox ("Failed Item Group Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "ExistingAXItemCodeVal = 'Fail'") > 0 Then
-MsgBox ("Failed Existing AX Item Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "PurchPriceNumVal = 'Fail'") > 0 Then
-MsgBox ("Failed Purch Price Number Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "ItemPackSizeNumVal = 'Fail' AND ItemPackSize Is Not Null AND ItemPackSize <> ''") > 0 Then
-MsgBox ("Failed Pack Size Number Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "NetWeightNumVal = 'Fail' AND NetWeight Is Not Null AND NetWeight <> ''") > 0 Then
-MsgBox ("Failed Net Weight Number Validation")
-
-Else
-
-
-If DCount("*", "AllPassFail", "GTINVal = 'Fail'") > 0 Then
-MsgBox ("Failed GTIN Validation")
-
-Else
-
-If DCount("*", "AllPassFail", "UomSeqGrpIdVal = 'Fail'") > 0 Then
-MsgBox ("Failed UoMSeqGrp Validation")
-
-Else
-
-
-If DCount("*", "AllPassFail", "PurchPriceNumVal = 'Warning'") > 0 Then
-MsgBox ("Missing Purch Price")
-
-End If
-
-If DCount("*", "SourceDocumentData", "ItemType = 'FIN' AND (ItemPackSize Is Null OR ItemPackSize = '')") > 0 Then
-MsgBox ("Warning: Missing Pack Size")
-
-End If
-
-If DCount("*", "SourceDocumentData", "ItemType = 'FIN' AND (NetWeight Is Null OR NetWeight = '')") > 0 Then
-MsgBox ("Warning: Missing Net Weight")
-
-End If
-
-If DCount("*", "AllPassFail", "GTINVal = 'Warning'") > 0 Then
-MsgBox ("Missing GTIN or already Exists In That Company")
-DoCmd.OpenForm "GTIN"
-
-End If
-
-'Automatically populate the approved 1000:1 UoM conversions.
-'Only populate blank factors, preserving any value already entered.
-CurrentDb.Execute _
-    "UPDATE SourceDocumentData SET UoMConvFact = 1000 " & _
-    "WHERE ((AXPurchUnit = 'TH' AND StockedUOM = 'EA') " & _
-    "OR (AXPurchUnit = 'KG' AND StockedUOM = 'G') " & _
-    "OR (AXPurchUnit = 'TM' AND StockedUOM = 'M')) " & _
-    "AND UoMConvFact Is Null;", dbFailOnError
-
-'Only open UoM Check when a conversion factor is still missing.
-If DCount("*", "UoMConvCheck", "[Check] = 'Check' AND UoMConvFact Is Null") > 0 Then
-    MsgBox "Some UoM conversions require manual attention.", vbExclamation, "UoM Conversion Check"
-    DoCmd.OpenForm "UoMCheck"
-End If
-
-
-DoCmd.SetWarnings False
-
-DoCmd.RunSQL "UPDATE SysInfo Set LastValidate = Now()"
-Forms!main.Refresh
-DoCmd.OpenForm "Validation"
-MainValidationStepOK = True
-If Not MainFullProcessRunning Then
-    If AutoAddedAXItemGroupCount > 0 Then
-        MsgBox "Validation Complete" & vbCrLf & vbCrLf & _
-               AutoAddedAXItemGroupCount & " new AX Item Group translation(s) were added automatically to TranslationTable.", _
-               vbInformation, "Validation Complete"
-    Else
-        MsgBox ("Validation Complete")
+    MainValidationStepOK = False
+
+    If Me.LstImp < Me.LstVal Or DCount("*", "SourceDocumentData") = 0 Then
+        MsgBox "Import Data"
+        GoTo ValidationExit
     End If
-End If
 
+    If DCount("*", "CompanyPassFail") > 1 Then
+        MsgBox "Failed Company Validation"
+        GoTo ValidationExit
+    End If
 
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
-End If
+    'Apply the agreed Item Group 3100 / Customer Group exception before validation.
+    If DCount("*", "SourceDocumentData", "AXItemGroup = '3100' AND CustGroup = 'N/A - N/A - Not Applicable'") > 0 Then
+        CurrentDb.Execute "UPDATE SourceDocumentData SET CustGroup = Null WHERE AXItemGroup = '3100' AND CustGroup = 'N/A - N/A - Not Applicable'", dbFailOnError
+        MsgBox "Warning: Customer Group was cleared for Item Group 3100 because it was set to 'N/A - N/A - Not Applicable'. Validation will continue.", vbExclamation, "Customer Group Warning"
+    End If
+
+    'Description length is a correction step, not a reason to stop before
+    'the remaining validations. Open the editor modally, then recheck the
+    'length rule after the form has been closed.
+    If DCount("*", "AllPassFail", "ItemDescLenVal = 'Fail'") > 0 Then
+        DoCmd.OpenForm "SearchNameUpdate", WindowMode:=acDialog
+        Me.Requery
+    End If
+
+    'Re-evaluate the description-length rule after the correction form closes.
+    If DCount("*", "AllPassFail", "ItemDescLenVal = 'Fail'") > 0 Then
+        MsgBox "Failed Item Description Length (>60 Char). One or more descriptions still exceed 60 characters.", vbExclamation, "Item Description Length"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "ItemTypeVal = 'Fail'") > 0 Then
+        MsgBox "Failed Company Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "CompanyVal = 'Fail'") > 0 Then
+        MsgBox "Failed Company Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "SiteVal = 'Fail'") > 0 Then
+        MsgBox "Failed Site Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "ItemDescVal = 'Fail'") > 0 Then
+        MsgBox "Failed Item Description Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "Sys21ItemCodeVal = 'Fail'") > 0 Then
+        MsgBox "Failed S21 Item Code Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "CategoryVal = 'Fail'") > 0 Then
+        MsgBox "Failed Category Heirachy Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "CustGrpVal = 'Fail'") > 0 Then
+        MsgBox "Failed Customer Group Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "S21ItemExistVal = 'Fail'") > 0 Then
+        MsgBox "Failed S21 Item Exist Validation"
+        GoTo ValidationExit
+    End If
+
+    'Mixes are exempt from supplier validation failures because export post-processing
+    'removes supplier and procurement category values for those rows.
+    If DCount("*", "AllPassFail", _
+        "SupplierVal = 'Fail' AND NOT (Sys21ItemCode Like 'MM[A-Z]###[A-Z][A-Z]')") > 0 Then
+        MsgBox "Failed AX Supplier Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "VatGrpVal = 'Fail'") > 0 Then
+        MsgBox "Failed VAT Group Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "WHSLocVal = 'Fail'") > 0 Then
+        MsgBox "Failed Warehouse Location Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "StockUoMVal = 'Fail'") > 0 Then
+        MsgBox "Failed Stock UOM Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "PurchUoMVal = 'Fail'") > 0 Then
+        MsgBox "Failed Purch UOM Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "AXItemCatVal = 'Fail'") > 0 Then
+        MsgBox "Failed Item Category Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "AXItemGroupVal = 'Fail'") > 0 Then
+        MsgBox "Failed Item Group Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "ExistingAXItemCodeVal = 'Fail'") > 0 Then
+        MsgBox "Failed Existing AX Item Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "PurchPriceNumVal = 'Fail'") > 0 Then
+        MsgBox "Failed Purch Price Number Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "ItemPackSizeNumVal = 'Fail' AND ItemPackSize Is Not Null AND ItemPackSize <> ''") > 0 Then
+        MsgBox "Failed Pack Size Number Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "NetWeightNumVal = 'Fail' AND NetWeight Is Not Null AND NetWeight <> ''") > 0 Then
+        MsgBox "Failed Net Weight Number Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "GTINVal = 'Fail'") > 0 Then
+        MsgBox "Failed GTIN Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "UomSeqGrpIdVal = 'Fail'") > 0 Then
+        MsgBox "Failed UoMSeqGrp Validation"
+        GoTo ValidationExit
+    End If
+
+    If DCount("*", "AllPassFail", "PurchPriceNumVal = 'Warning'") > 0 Then
+        MsgBox "Missing Purch Price"
+    End If
+
+    If DCount("*", "SourceDocumentData", "ItemType = 'FIN' AND (ItemPackSize Is Null OR ItemPackSize = '')") > 0 Then
+        MsgBox "Warning: Missing Pack Size"
+    End If
+
+    If DCount("*", "SourceDocumentData", "ItemType = 'FIN' AND (NetWeight Is Null OR NetWeight = '')") > 0 Then
+        MsgBox "Warning: Missing Net Weight"
+    End If
+
+    If DCount("*", "AllPassFail", "GTINVal = 'Warning'") > 0 Then
+        MsgBox "Missing GTIN or already Exists In That Company"
+        DoCmd.OpenForm "GTIN"
+    End If
+
+    'Automatically populate the approved 1000:1 UoM conversions.
+    'Only populate blank factors, preserving any value already entered.
+    CurrentDb.Execute _
+        "UPDATE SourceDocumentData SET UoMConvFact = 1000 " & _
+        "WHERE ((AXPurchUnit = 'TH' AND StockedUOM = 'EA') " & _
+        "OR (AXPurchUnit = 'KG' AND StockedUOM = 'G') " & _
+        "OR (AXPurchUnit = 'TM' AND StockedUOM = 'M')) " & _
+        "AND UoMConvFact Is Null;", dbFailOnError
+
+    'Only open UoM Check when a conversion factor is still missing.
+    If DCount("*", "UoMConvCheck", "[Check] = 'Check' AND UoMConvFact Is Null") > 0 Then
+        MsgBox "Some UoM conversions require manual attention.", vbExclamation, "UoM Conversion Check"
+        DoCmd.OpenForm "UoMCheck"
+    End If
+
+    DoCmd.SetWarnings False
+    DoCmd.RunSQL "UPDATE SysInfo Set LastValidate = Now()"
+    DoCmd.SetWarnings True
+
+    Forms!main.Refresh
+    DoCmd.OpenForm "Validation"
+    MainValidationStepOK = True
+
+    If Not MainFullProcessRunning Then
+        If AutoAddedAXItemGroupCount > 0 Then
+            MsgBox "Validation Complete" & vbCrLf & vbCrLf & _
+                   AutoAddedAXItemGroupCount & " new AX Item Group translation(s) were added automatically to TranslationTable.", _
+                   vbInformation, "Validation Complete"
+        Else
+            MsgBox "Validation Complete"
+        End If
+    End If
+
+ValidationExit:
+    DoCmd.SetWarnings True
+
+End Sub
 
 
 DoCmd.SetWarnings True
